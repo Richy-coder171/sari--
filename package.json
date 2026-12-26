@@ -12,8 +12,14 @@
     "format": "oxfmt"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "busboy": "^1.6.0",
     "dotenv": "^16.6.1",
-    "pg": "^8.23.1",
+    "express": "^5.3.0",
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.96.0",
+    "mongoose": "^9.13.6",
+    "nodemailer": "^11.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

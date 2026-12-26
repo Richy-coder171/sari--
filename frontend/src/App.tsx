@@ -1,7 +1,11 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import LoginPage from "./pages/auth/LoginPage";
+import { AccountPage, AdminPage, CheckoutPage, CreateAccountPage, PolicyPage, ResetPasswordPage, policyCopy } from "./pages/commerce/CommercePages";
 
 type Product = { id: string; name: string; image: string; price: number; category: string; note: string; rating: string };
 type CartLine = { id: string; quantity: number };
+type StoreUser = { id: string; email: string; fullName: string; phone?: string; role: string };
+let csrfToken = "";
 const money = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 const picture = (name: string) => `/vastraa/${name}.webp`;
 const collectionCategories = ["All sarees", "Kanjivaram", "Banarasi", "Organza", "Chiffon", "Bridal"];
@@ -11,6 +15,14 @@ function routeFromLocation() {
   try { path = decodeURIComponent(window.location.pathname); } catch { return { screen: "Home", productId: "temple-maroon", filter: "All sarees" }; }
   if (path === "/favorites") return { screen: "Favorites", productId: "temple-maroon", filter: "All sarees" };
   if (path === "/about") return { screen: "About", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/login") return { screen: "Login", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/account") return { screen: "Account", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/admin") return { screen: "Admin", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/checkout") return { screen: "Checkout", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/create-account") return { screen: "CreateAccount", productId: "temple-maroon", filter: "All sarees" };
+  if (path === "/reset-password") return { screen: "ResetPassword", productId: "temple-maroon", filter: "All sarees" };
+  if (/^\/orders\/[0-9a-f-]+\/confirmation$/i.test(path)) return { screen: "OrderConfirmation", productId: "temple-maroon", filter: "All sarees" };
+  if (/^\/(privacy|terms|shipping|refunds|contact)$/.test(path)) return { screen: path.slice(1), productId: "temple-maroon", filter: "All sarees" };
   const productMatch = path.match(/^\/products\/([a-z0-9-]+)$/);
   if (productMatch) return { screen: "Product", productId: productMatch[1], filter: "All sarees" };
   const collectionMatch = path.match(/^\/collections\/([a-z0-9-]+)$/);
@@ -26,7 +38,8 @@ function cartSessionId() {
   return sessionId;
 }
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api${path}`, { ...init, headers: { "Content-Type": "application/json", "X-Cart-Id": cartSessionId(), ...init.headers } });
+  if(init.method&&init.method!=="GET"&&init.method!=="HEAD"&&!csrfToken){try{const identity=await fetch("/api/auth/me",{credentials:"same-origin"});if(identity.ok){const current=await identity.json() as {csrfToken?:string|null};csrfToken=current.csrfToken||""}}catch{}}
+  const response = await fetch(`/api${path}`, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Cart-Id": cartSessionId(), ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}), ...init.headers } });
   const result = await response.json() as T & { error?: string };
   if (!response.ok) throw new Error(result.error || "The store could not complete that request.");
   return result;
@@ -81,6 +94,7 @@ export default function App() {
   const [filter, setFilter] = useState(() => routeFromLocation().filter);
   const [sort, setSort] = useState("Featured");
   const [notice, setNotice] = useState("");
+  const [user, setUser] = useState<StoreUser | null>(null);
   const [size, setSize] = useState("Unstitched");
   const activeProduct = products.find((product) => product.id === productId);
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -113,6 +127,8 @@ export default function App() {
     });
     return () => { cancelled = true; };
   }, []);
+  useEffect(() => { apiRequest<{user:StoreUser|null;csrfToken:string|null}>("/auth/me").then((result)=>{setUser(result.user);csrfToken=result.csrfToken||""}).catch(()=>{}); }, []);
+  useEffect(()=>{if(!user)return;apiRequest<{productIds:string[]}>("/wishlist").then(async({productIds})=>{const guests=JSON.parse(localStorage.getItem("vastraa-wishes")??"[]") as string[];const merged=[...new Set([...productIds,...guests])];setWishes(merged);await Promise.all(guests.map(productId=>apiRequest("/wishlist",{method:"PUT",body:JSON.stringify({productId,saved:true})}))) }).catch(()=>{});},[user]);
   useEffect(() => {
     const onPopState = () => {
       const route = routeFromLocation();
@@ -136,7 +152,7 @@ export default function App() {
 
   const openProduct = (item: Product) => { window.history.pushState({}, "", `/products/${encodeURIComponent(item.id)}`); setProductId(item.id); setDetailImage(item.image); setScreen("Product"); setSize("Unstitched"); };
   const showCollection = (category = "All sarees") => { window.history.pushState({}, "", categoryPath(category)); setFilter(category); setQuery(""); setScreen("Collection"); };
-  const toggleWish = (id: string) => setWishes((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const toggleWish = (id: string) => { const saved=!wishes.includes(id);setWishes((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);if(user)void apiRequest("/wishlist",{method:"PUT",body:JSON.stringify({productId:id,saved})}).catch(error=>setNotice(error instanceof Error?error.message:"Could not save this favorite.")); };
   const addToCart = async (id: string, chosenSize = "Unstitched") => {
     try {
       const result = await apiRequest<{ cart: { lines: CartLine[] } }>("/cart/items", { method: "POST", body: JSON.stringify({ productId: id, size: chosenSize }) });
@@ -153,7 +169,8 @@ export default function App() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update your bag."); }
   };
   const navTo = (destination: string) => {
-    const route = destination === "Home" ? "/" : destination === "Favorites" ? "/favorites" : destination === "About" ? "/about" : categoryPath("All sarees");
+    const routes:Record<string,string>={Home:"/",Favorites:"/favorites",About:"/about",Login:"/login",Account:"/account",Admin:"/admin",Checkout:"/checkout",CreateAccount:"/create-account",privacy:"/privacy",terms:"/terms",shipping:"/shipping",refunds:"/refunds",contact:"/contact"};
+    const route = routes[destination] || categoryPath("All sarees");
     window.history.pushState({}, "", route);
     setScreen(destination);
     setQuery("");
@@ -166,6 +183,14 @@ export default function App() {
   };
   const navLinks = [["New arrivals", "New arrivals"], ["Kanjivaram", "Kanjivaram"], ["Banarasi", "Banarasi"], ["Bridal edit", "Bridal"]];
 
+  if (screen === "Login") return <LoginPage onBack={() => navTo("Home")} onGuest={() => navTo("Home")} onCreateAccount={()=>navTo("CreateAccount")} onForgotPassword={async(email)=>{await apiRequest("/auth/password-reset",{method:"POST",body:JSON.stringify({email})})}} onSubmit={async(values)=>{if(values.mode==="mobile"){const phone=`${values.countryCode}${values.mobile}`;if(!values.code){await apiRequest("/auth/otp/request",{method:"POST",body:JSON.stringify({phone})});return}const result=await apiRequest<{user:StoreUser}>("/auth/otp/verify",{method:"POST",body:JSON.stringify({phone,code:values.code})});setUser(result.user)}else{const result=await apiRequest<{user:StoreUser}>("/auth/login",{method:"POST",body:JSON.stringify({email:values.email,password:values.password})});setUser(result.user)}const me=await apiRequest<{csrfToken:string|null}>("/auth/me");csrfToken=me.csrfToken||"";navTo("Account");}}/>;
+  if(screen==="ResetPassword")return <ResetPasswordPage token={new URLSearchParams(window.location.search).get("token")||""} onBack={()=>navTo("Login")} onDone={()=>navTo("Login")}/>;
+  if(screen==="CreateAccount")return <CreateAccountPage onBack={()=>navTo("Login")} onCreated={(created)=>{setUser(created);navTo("Account")}}/>;
+  if(screen==="Account")return user?<AccountPage user={user} onBack={()=>navTo("Home")} onAdmin={()=>navTo("Admin")} onLogout={async()=>{await apiRequest("/auth/logout",{method:"POST",body:"{}"});setUser(null);csrfToken="";navTo("Home")}}/>:<LoginPage onBack={()=>navTo("Home")} onGuest={()=>navTo("Home")} onCreateAccount={()=>navTo("CreateAccount")}/>;
+  if(screen==="Admin")return user?.role==="admin"?<AdminPage onBack={()=>navTo("Home")}/>:<LoginPage onBack={()=>navTo("Home")} onGuest={()=>navTo("Home")}/>;
+  if(screen==="Checkout")return <CheckoutPage cartId={cartSessionId()} user={user} lines={cartProducts.map(line=>({name:line.product.name,price:line.product.price,quantity:line.quantity,option:line.id.split(":")[1]}))} onBack={()=>{navTo("Home");setCartOpen(true)}}/>;
+  if(screen in policyCopy)return <PolicyPage page={screen as keyof typeof policyCopy} onBack={()=>navTo("Home")}/>;
+  if(screen==="OrderConfirmation")return <section className="min-h-svh bg-[#f7f5f0] p-8 text-center"><p className="mt-24 text-sm tracking-widest text-[#7e5862]">VAStraa · THANK YOU</p><h1 className="mt-3 font-serif text-4xl text-[#4e0d1b]">Your order is confirmed.</h1><p className="mt-3">We’ll send your confirmation and tracking updates by email.</p><button className="button-dark mt-6" onClick={()=>navTo("Account")}>View your orders</button></section>;
   if (isLoading) return <StorefrontSkeleton/>;
 
   return <div className="storefront">
@@ -173,8 +198,8 @@ export default function App() {
     <header className="site-header">
       <button className="mobile-menu-button" onClick={() => setMobileMenu(!mobileMenu)} aria-label={mobileMenu ? "Close menu" : "Open menu"}><Icon name={mobileMenu ? "close" : "menu"}/></button>
       <button className="wordmark" onClick={() => navTo("Home")} aria-label="Vastraa home">vastraa<span>.</span></button>
-      <nav className={`desktop-nav ${mobileMenu ? "mobile-open" : ""}`} aria-label="Main navigation"><button onClick={() => navTo("Home")}>Home</button>{navLinks.map(([label, category]) => <button key={label} onClick={() => showCollection(category === "New arrivals" ? "All sarees" : category)}>{label}</button>)}<button onClick={() => navTo("About")}>Our story</button></nav>
-      <div className="header-tools"><button aria-label="Search" onClick={() => setSearchOpen(!searchOpen)}><Icon name="search"/></button><button aria-label={`Favorites, ${wishes.length} saved`} onClick={() => navTo("Favorites")}><Icon name="heart"/>{wishes.length > 0 && <i>{wishes.length}</i>}</button><button aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setCartOpen(true)}><Icon name="bag"/>{cartCount > 0 && <i>{cartCount}</i>}</button></div>
+      <nav className={`desktop-nav ${mobileMenu ? "mobile-open" : ""}`} aria-label="Main navigation"><button onClick={() => navTo("Home")}>Home</button>{navLinks.map(([label, category]) => <button key={label} onClick={() => showCollection(category === "New arrivals" ? "All sarees" : category)}>{label}</button>)}<button onClick={() => navTo("About")}>Our story</button><button onClick={() => navTo("Login")}>Sign in</button></nav>
+      <div className="header-tools"><button aria-label="Search" onClick={() => setSearchOpen(!searchOpen)}><Icon name="search"/></button><button aria-label={`Favorites, ${wishes.length} saved`} onClick={() => navTo("Favorites")}><Icon name="heart"/>{wishes.length > 0 && <i>{wishes.length}</i>}</button><button aria-label={user?"Your account":"Sign in"} onClick={() => navTo(user?"Account":"Login")}><Icon name="user"/></button><button aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setCartOpen(true)}><Icon name="bag"/>{cartCount > 0 && <i>{cartCount}</i>}</button></div>
     </header>
     {searchOpen && <form className="search-panel" onSubmit={(event) => { event.preventDefault(); window.history.pushState({}, "", categoryPath("All sarees")); setFilter("All sarees"); setScreen("Collection"); setSearchOpen(false); }}><Icon name="search"/><input autoFocus placeholder="Search by weave, colour or occasion" value={query} onChange={(event) => setQuery(event.target.value)}/><button type="submit">Search</button><button type="button" className="search-close" onClick={() => { setSearchOpen(false); setQuery(""); }} aria-label="Close search"><Icon name="close" size={18}/></button></form>}
 
@@ -195,13 +220,14 @@ export default function App() {
       {screen === "Product" && !activeProduct && <section className="empty-state"><span>⌕</span><h2>{catalogError ? "We couldn’t load this sari." : "This sari isn’t here."}</h2><p>{catalogError ? "The product service is unavailable. Try again in a moment." : "That product link may be out of date. Explore the collection to find another favourite."}</p><button className="button-dark" onClick={() => catalogError ? window.location.reload() : showCollection("All sarees")}>{catalogError ? "Try again" : "View collection"}</button></section>}
 
       {screen === "About" && <section className="about-page"><div className="about-hero"><img src={picture("hero")} alt="A model wearing a handwoven sari"/><div><span className="kicker">OUR STORY</span><h1>Keeping the<br/><em>loom alive.</em></h1><p>Vastraa began with a simple belief: the most beautiful things are made slowly, by people who care.</p></div></div><div className="about-body"><span className="kicker">FROM OUR HANDS TO YOURS</span><h2>More than a beautiful drape.</h2><p>We partner with independent weaving families across India, bringing their work into a considered collection of saris made for real life and the milestones within it. Every piece carries the rhythm of a handloom and the knowledge passed from one generation to the next.</p><button className="button-dark" onClick={() => showCollection("All sarees")}>Find your sari <Icon name="arrow" size={17}/></button></div></section>}
+
     </main>
 
-    <footer className="site-footer"><div className="footer-main"><div className="footer-brand"><button className="wordmark" onClick={() => navTo("Home")}>vastraa<span>.</span></button><p>Handwoven stories,<br/>made to be kept.</p><span className="footer-location">CRAFTED WITH CARE IN INDIA</span></div><div className="footer-column"><h3>Explore</h3><button onClick={() => showCollection("All sarees")}>All saris</button><button onClick={() => showCollection("Kanjivaram")}>Kanjivaram</button><button onClick={() => showCollection("Banarasi")}>Banarasi</button><button onClick={() => showCollection("Bridal")}>Bridal edit</button></div><div className="footer-column"><h3>We can help</h3><button onClick={() => setNotice("Our team is here at care@vastraa.example")}>Contact us</button><button onClick={() => setNotice("Complimentary delivery applies to orders over ₹5,000.")}>Shipping & delivery</button><button onClick={() => setNotice("Returns are accepted within 7 days of delivery.")}>Returns</button><button onClick={() => navTo("About")}>Our story</button></div><div className="footer-news"><h3>A note from the loom</h3><p>Occasional letters, new arrivals, and stories from our weaving communities.</p><Newsletter onSubscribe={subscribe}/></div></div><div className="footer-bottom"><span>© 2026 Vastraa. Made with care.</span><span>Privacy &nbsp;&nbsp; Terms &nbsp;&nbsp; Instagram</span></div></footer>
+    <footer className="site-footer"><div className="footer-main"><div className="footer-brand"><button className="wordmark" onClick={() => navTo("Home")}>vastraa<span>.</span></button><p>Handwoven stories,<br/>made to be kept.</p><span className="footer-location">CRAFTED WITH CARE IN INDIA</span></div><div className="footer-column"><h3>Explore</h3><button onClick={() => showCollection("All sarees")}>All saris</button><button onClick={() => showCollection("Kanjivaram")}>Kanjivaram</button><button onClick={() => showCollection("Banarasi")}>Banarasi</button><button onClick={() => showCollection("Bridal")}>Bridal edit</button></div><div className="footer-column"><h3>We can help</h3><button onClick={() => navTo("contact")}>Contact us</button><button onClick={() => navTo("shipping")}>Shipping & delivery</button><button onClick={() => navTo("refunds")}>Returns & refunds</button><button onClick={() => navTo("About")}>Our story</button></div><div className="footer-news"><h3>A note from the loom</h3><p>Occasional letters, new arrivals, and stories from our weaving communities.</p><Newsletter onSubscribe={subscribe}/></div></div><div className="footer-bottom"><span>© 2026 Vastraa. Made with care.</span><span><button onClick={()=>navTo("privacy")}>Privacy</button> &nbsp;&nbsp; <button onClick={()=>navTo("terms")}>Terms</button> &nbsp;&nbsp; Instagram</span></div></footer>
 
-    {screen !== "Product" && <nav className="mobile-nav" aria-label="Shop navigation"><button className={screen === "Home" ? "current" : ""} onClick={() => navTo("Home")}><span>⌂</span>Home</button><button className={screen === "Collection" ? "current" : ""} onClick={() => showCollection("All sarees")}><span>⌕</span>Shop</button><button className={screen === "Favorites" ? "current" : ""} onClick={() => navTo("Favorites")}><Icon name="heart" size={19}/>Saved</button><button onClick={() => setCartOpen(true)}><Icon name="bag" size={19}/>Bag{cartCount > 0 && ` · ${cartCount}`}</button></nav>}
+    {screen !== "Product" && screen !== "Login" && <nav className="mobile-nav" aria-label="Shop navigation"><button className={screen === "Home" ? "current" : ""} onClick={() => navTo("Home")}><span>⌂</span>Home</button><button className={screen === "Collection" ? "current" : ""} onClick={() => showCollection("All sarees")}><span>⌕</span>Shop</button><button className={screen === "Favorites" ? "current" : ""} onClick={() => navTo("Favorites")}><Icon name="heart" size={19}/>Saved</button><button onClick={() => setCartOpen(true)}><Icon name="bag" size={19}/>Bag{cartCount > 0 && ` · ${cartCount}`}</button></nav>}
     {screen === "Product" && activeProduct && <div className="mobile-product-actions"><button className="mobile-add" onClick={() => addToCart(activeProduct.id, size)}>Add to cart</button><button className="mobile-buy" onClick={() => { void addToCart(activeProduct.id, size).then((added) => { if (added) setCartOpen(true); }); }}>Buy now</button></div>}
-    {cartOpen && <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}><aside className="cart-drawer" aria-label="Shopping bag"><div className="drawer-header"><div><span className="kicker">YOUR SELECTION</span><h2>Your bag <small>({cartCount})</small></h2></div><button className="drawer-close" onClick={() => setCartOpen(false)} aria-label="Close bag"><Icon name="close"/></button></div>{cartProducts.length ? <><div className="cart-lines">{cartProducts.map((line) => <article className="cart-line" key={line.id}><img src={picture(line.product.image)} alt={line.product.name}/><div className="cart-line-copy"><h3>{line.product.name}</h3><p>{line.id.split(":")[1]}</p><strong>{money(line.product.price)}</strong><div className="quantity-control"><button onClick={() => changeQuantity(line.id, -1)} aria-label="Remove one">−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.id, 1)} aria-label="Add one">+</button></div></div></article>)}</div><div className="cart-summary"><p><span>Subtotal</span><strong>{money(subtotal)}</strong></p><small>Delivery calculated at checkout. Complimentary over ₹5,000.</small><button className="add-button" onClick={() => setNotice("Checkout is ready to connect to your payment provider.")}>Continue to checkout <Icon name="arrow" size={17}/></button></div></> : <div className="cart-empty"><span>✳</span><h3>Your bag is taking a rest.</h3><p>Find a piece you love and it will be waiting here.</p><button className="button-dark" onClick={() => { setCartOpen(false); showCollection("All sarees"); }}>Explore saris <Icon name="arrow" size={16}/></button></div>}</aside></div>}
+    {cartOpen && <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}><aside className="cart-drawer" aria-label="Shopping bag"><div className="drawer-header"><div><span className="kicker">YOUR SELECTION</span><h2>Your bag <small>({cartCount})</small></h2></div><button className="drawer-close" onClick={() => setCartOpen(false)} aria-label="Close bag"><Icon name="close"/></button></div>{cartProducts.length ? <><div className="cart-lines">{cartProducts.map((line) => <article className="cart-line" key={line.id}><img src={picture(line.product.image)} alt={line.product.name}/><div className="cart-line-copy"><h3>{line.product.name}</h3><p>{line.id.split(":")[1]}</p><strong>{money(line.product.price)}</strong><div className="quantity-control"><button onClick={() => changeQuantity(line.id, -1)} aria-label="Remove one">−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.id, 1)} aria-label="Add one">+</button></div></div></article>)}</div><div className="cart-summary"><p><span>Subtotal</span><strong>{money(subtotal)}</strong></p><small>Delivery is ₹99 under ₹5,000 and complimentary above.</small><button className="add-button" onClick={() => {setCartOpen(false);navTo("Checkout")}}>Continue to checkout <Icon name="arrow" size={17}/></button></div></> : <div className="cart-empty"><span>✳</span><h3>Your bag is taking a rest.</h3><p>Find a piece you love and it will be waiting here.</p><button className="button-dark" onClick={() => { setCartOpen(false); showCollection("All sarees"); }}>Explore saris <Icon name="arrow" size={16}/></button></div>}</aside></div>}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
   </div>;
 }

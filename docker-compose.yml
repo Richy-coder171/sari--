@@ -1,20 +1,20 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mongodb:
+    image: mongo:8
     restart: unless-stopped
     environment:
-      POSTGRES_DB: vastraa
-      POSTGRES_USER: vastraa
-      POSTGRES_PASSWORD: vastraa_local_dev
+      MONGO_INITDB_ROOT_USERNAME: vastraa
+      MONGO_INITDB_ROOT_PASSWORD: vastraa_local_dev
+      MONGO_INITDB_DATABASE: vastraa
     ports:
-      - "5432:5432"
+      - "27017:27017"
     volumes:
-      - vastraa-postgres:/var/lib/postgresql/data
+      - vastraa-mongodb:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vastraa -d vastraa"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
-  vastraa-postgres:
+  vastraa-mongodb:
