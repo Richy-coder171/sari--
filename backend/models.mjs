@@ -160,6 +160,7 @@ const orderSchema = new Schema(
     courierName: String,
     trackingCode: String,
     deliveredAt: Date,
+    deliveryRefusedAt: Date,
     checkoutKey: { type: String, unique: true, sparse: true },
     checkoutFingerprint: String,
     confirmationEmailClaimedAt: Date,

@@ -120,6 +120,17 @@ export default function AdminPage({ onBack }: { onBack: () => void }) {
     } catch (caught) { setError((caught as Error).message); }
   }
 
+  async function refuseDelivery(order: Order) {
+    if (!window.confirm(`Confirm that the refused parcel for ${order.orderNumber} has returned to the shop? Stock will be restored.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await request(`/admin/orders/${order.id}`, { method: "PATCH", body: JSON.stringify({ action: "delivery_refused", confirmed: true }) });
+      setOrders((await request<{ orders: Order[] }>("/admin/orders")).orders);
+      setNotice(`Returned parcel confirmed for ${order.orderNumber}. Stock has been restored.`);
+    } catch (caught) { setError((caught as Error).message); }
+  }
+
   async function returnAction(id: string, action: string) {
     setError("");
     setNotice("");
@@ -220,17 +231,30 @@ export default function AdminPage({ onBack }: { onBack: () => void }) {
             <h2 className="mt-1 font-['Playfair_Display',Georgia,serif] text-2xl font-normal text-[#4E0D1B]">Orders</h2>
             {orders.length ? orders.map((order) => {
               const allowed = nextOrderStatuses[order.status] || [];
+              const address = order.address;
+              const fullAddress = [address?.line1, address?.line2, address?.city, address?.state, address?.postalCode].filter(Boolean).join(", ");
               return <article key={order.id} className="surface-soft mt-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div><strong className="order-number font-['Playfair_Display',Georgia,serif] text-base font-medium text-[#4E0D1B]">{order.orderNumber}</strong><p className="mt-0.5 text-[13px] text-[#6A565B]">{order.email || order.phone || "Customer"}</p></div>
+                  <div><strong className="order-number font-['Playfair_Display',Georgia,serif] text-base font-medium text-[#4E0D1B]">{order.orderNumber}</strong><p className="mt-0.5 text-[13px] font-medium text-[#27151A]">{order.customerName || "Customer"}</p><p className="text-[13px] text-[#6A565B]">{[order.phone, order.email].filter(Boolean).join(" · ")}</p></div>
                   <strong className="numeric text-sm font-semibold text-[#27151A]">{money(order.total)}</strong>
+                </div>
+                {fullAddress && <p className="mt-2 text-[13px] leading-5 text-[#5B444A]">Delivery address: {fullAddress}</p>}
+                {order.items?.length ? <div className="mt-3 grid gap-2">{order.items.map((item) => <div key={item.id} className="flex items-center gap-3 rounded-lg bg-white p-2.5">
+                  <img className="h-14 w-11 shrink-0 rounded-md object-cover" src={resolveProductImage(item.image)} alt="" />
+                  <p className="min-w-0 flex-1 text-[13px] text-[#27151A]"><strong className="block font-medium">{item.productName}</strong><span className="text-[#6A565B]">Qty {item.quantity} · {item.blouseOption}</span></p>
+                </div>)}</div> : null}
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#6A565B]">
+                  <span>Delivery: <strong className="numeric font-medium text-[#27151A]">{money(order.deliveryFee || 0)}</strong></span>
+                  <span>Discount: <strong className="numeric font-medium text-[#27151A]">{money(order.discount || 0)}</strong></span>
+                  <span>Total: <strong className="numeric font-semibold text-[#27151A]">{money(order.total)}</strong></span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <select className="field-control !min-h-9 !w-auto px-2.5 text-[13px] font-medium text-[#27151A]" value={order.status} onChange={(event) => void updateOrder(order, event.target.value)} aria-label={`Status for ${order.orderNumber}`}>
                     {[order.status, ...allowed].map((status) => <option key={status} value={status}>{humanize(status).replace(/^\w/, (letter) => letter.toUpperCase())}</option>)}
                   </select>
                   <span className={`rounded-lg px-2 py-1 text-[13px] font-medium ${order.paymentStatus === "paid" || order.paymentStatus === "collected" ? "bg-[#F3E9D7] text-[#6B521F]" : "bg-[#F3E4E7] text-[#4E0D1B]"}`}>{paymentMethodLabel(order.paymentMethod)} · {paymentStatusLabel(order.paymentStatus)}</span>
-                  {order.paymentMethod === "cod" && order.paymentStatus === "due" && <button type="button" className="min-h-9 rounded-lg border border-[#E6D7DA] bg-white px-3 text-[13px] font-medium text-[#4E0D1B] transition hover:border-[#C5A059]" onClick={() => void collectPayment(order)}>Mark collected</button>}
+                  {order.paymentMethod === "cod" && order.status === "delivered" && order.paymentStatus === "due" && <button type="button" className="min-h-9 rounded-lg border border-[#E6D7DA] bg-white px-3 text-[13px] font-medium text-[#4E0D1B] transition hover:border-[#C5A059]" onClick={() => void collectPayment(order)}>Mark collected</button>}
+                  {order.paymentMethod === "cod" && order.status === "shipped" && !order.deliveryRefusedAt && <button type="button" className="min-h-9 rounded-lg border border-[#E6D7DA] bg-white px-3 text-[13px] font-medium text-[#4E0D1B] transition hover:border-[#C5A059]" onClick={() => void refuseDelivery(order)}>Delivery refused</button>}
                 </div>
                 {order.tracking && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-[13px] text-[#5B444A]">{order.courier || "Courier"} · Tracking <span className="numeric">{order.tracking}</span></p>}
               </article>;

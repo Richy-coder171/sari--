@@ -7,7 +7,7 @@ import {
 import { apiRequest, clearCsrfToken, getCartSessionId } from "./lib/api";
 import { resolveProductImage } from "./lib/images";
 import {
-  brand, instagramHref, isPromoCodeValid, normalizePromoCode, promoDiscountFor, supportEmailHref, whatsappHref,
+  brand, instagramHref, isPlaceholder, isPromoCodeValid, normalizePromoCode, promoDiscountFor, supportEmailHref, whatsappHref,
 } from "./config/brand";
 import {
   fadeUp, iconPressMotion, imageSettle, pageTransition, pressMotion, staggerContainer, viewportOnce,
@@ -416,7 +416,7 @@ export default function App() {
   const applyPromo = (event: FormEvent) => {
     event.preventDefault();
     const code = normalizePromoCode(promoInput);
-    if (!isPromoCodeValid(code)) { setPromoError(`Enter a valid code. Try ${brand.promoCode} for ${brand.promoPercent}% off.`); return; }
+    if (!isPromoCodeValid(code)) { setPromoError("Enter a valid promo code."); return; }
     setPromoCode(brand.promoCode);
     setPromoInput("");
     setPromoError("");
@@ -473,7 +473,11 @@ export default function App() {
   if(screen==="Admin")return user?.role==="admin"?<AdminPage onBack={()=>navTo("Home")} />:loginPage;
   if(screen==="Checkout")return <CheckoutPage cartId={getCartSessionId()} user={user} promoCode={promoCode} lines={cartProducts.map((line)=>({name:line.product.name,price:line.product.price,quantity:line.quantity,option:line.id.split(":")[1]}))} onBack={()=>{navTo("Home");setCartOpen(true)}} />;
   if(screen in policyCopy)return <PolicyPage page={screen as keyof typeof policyCopy} onBack={()=>navTo("Home")} />;
-  if(screen==="OrderConfirmation") return <motion.main className="confirmation-page" variants={pageTransition} initial="initial" animate="animate"><div className="confirmation-card"><span className="kicker">{brand.wordmark} · THANK YOU</span><h1>Your order is confirmed.</h1><p>Thank you for choosing {brand.name}. We will send your confirmation and delivery updates by email, and our team is here on WhatsApp if you need us.</p><div className="confirmation-actions"><motion.button className="button-dark" {...pressMotion} onClick={() => navTo("Account")}>View your orders <ArrowRight size={16} /></motion.button><motion.button className="under-link" {...pressMotion} onClick={() => navTo("Home")}>Return to the collection</motion.button></div></div></motion.main>;
+  if(screen==="OrderConfirmation") {
+    const orderId = window.location.pathname.match(/^\/orders\/([^/]+)\/confirmation$/i)?.[1];
+    const orderNumber = orderId ? sessionStorage.getItem(`sumitra-order-number:${orderId}`) : null;
+    return <motion.main className="confirmation-page" variants={pageTransition} initial="initial" animate="animate"><div className="confirmation-card"><span className="kicker">{brand.wordmark} · THANK YOU</span><h1>Your order is confirmed.</h1>{orderNumber && <p className="order-number">Order {orderNumber}</p>}<p>Thank you for choosing {brand.name}. We will send your confirmation and delivery updates by email, and our team is here on WhatsApp if you need us.</p><div className="confirmation-actions"><motion.button className="button-dark" {...pressMotion} onClick={() => navTo("Account")}>View your orders <ArrowRight size={16} /></motion.button><motion.button className="under-link" {...pressMotion} onClick={() => navTo("Home")}>Return to the collection</motion.button></div></div></motion.main>;
+  }
   if (isLoading) return <StorefrontSkeleton />;
 
   const catalogTitle = screen === "Favorites" ? "Your saved pieces" : filter === "All sarees" ? "A collection of keepsakes." : filter === "New Arrivals" ? "Newly arrived weaves." : filter === "Bridal & Shaadi" ? "The Bridal & Shaadi edit." : filter === "Silk Sarees" ? "Silk sarees, woven to last." : filter === "Festive" ? "The festive edit." : filter === "Handloom Cotton" ? "Handloom cotton, everyday ease." : filter === "Daily Elegance" ? "Daily elegance." : `${filter}, woven to last.`;
@@ -697,12 +701,12 @@ export default function App() {
                 <span className="kicker">VISIT OR WRITE TO US</span>
                 <h2>We would love to help you choose.</h2>
                 <div className="about-contact-list">
-                  <p><MapPin size={17} /><span>{brand.storeAddress}</span></p>
-                  <p><Phone size={17} /><span>{brand.whatsappNumber}</span></p>
-                  <p><Mail size={17} /><span>{brand.supportEmail}</span></p>
-                  <p><MessageCircle size={17} /><span>{brand.careHours}</span></p>
+                  {!isPlaceholder(brand.storeAddress) && <p><MapPin size={17} /><span>{brand.storeAddress}</span></p>}
+                  {!isPlaceholder(brand.whatsappNumber) && <p><Phone size={17} /><span>{brand.whatsappNumber}</span></p>}
+                  {!isPlaceholder(brand.supportEmail) && <p><Mail size={17} /><span>{brand.supportEmail}</span></p>}
+                  {!isPlaceholder(brand.careHours) && <p><MessageCircle size={17} /><span>{brand.careHours}</span></p>}
                 </div>
-                <div className="about-contact-actions"><motion.button className="button-dark" onClick={() => openWhatsApp("Namaste Sumitra Collection, I would like styling assistance.")} {...pressMotion}><MessageCircle size={16} /> Chat on WhatsApp</motion.button><button className="under-link" onClick={openSupportEmail}>Email our care team <ArrowRight size={15} /></button></div>
+                <div className="about-contact-actions">{!isPlaceholder(brand.whatsappNumber) && <motion.button className="button-dark" onClick={() => openWhatsApp("Namaste Sumitra Collection, I would like styling assistance.")} {...pressMotion}><MessageCircle size={16} /> Chat on WhatsApp</motion.button>}{!isPlaceholder(brand.supportEmail) && <button className="under-link" onClick={openSupportEmail}>Email our care team <ArrowRight size={15} /></button>}</div>
               </motion.div>
             </motion.section>
           </section>}
@@ -716,7 +720,7 @@ export default function App() {
           <button className="wordmark footer-wordmark" onClick={() => navTo("Home")} aria-label={`${brand.name} home`}><span className="wordmark-name">SUMITRA <em>COLLECTION</em></span><span className="wordmark-tag">{brand.tagline.toUpperCase()}</span></button>
           <p>Sarees chosen with care,<br />for the stories you keep.</p>
           <span className="footer-location">CRAFTED WITH CARE IN INDIA</span>
-          <div className="footer-contact"><span><MapPin size={14} /> {brand.storeAddress}</span><span><Mail size={14} /> {brand.supportEmail}</span><span><Phone size={14} /> {brand.whatsappNumber}</span></div>
+          <div className="footer-contact">{!isPlaceholder(brand.storeAddress) && <span><MapPin size={14} /> {brand.storeAddress}</span>}{!isPlaceholder(brand.supportEmail) && <span><Mail size={14} /> {brand.supportEmail}</span>}{!isPlaceholder(brand.whatsappNumber) && <span><Phone size={14} /> {brand.whatsappNumber}</span>}</div>
         </div>
         <div className="footer-column"><h3>Explore</h3><button onClick={() => showCollection("New Arrivals")}>New Arrivals</button><button onClick={() => showCollection("Silk Sarees")}>Silk Sarees</button><button onClick={() => showCollection("Bridal & Shaadi")}>Bridal & Shaadi</button><button onClick={() => showCollection("Festive")}>Festive</button><button onClick={() => showCollection("Handloom Cotton")}>Handloom Cotton</button></div>
         <div className="footer-column"><h3>We can help</h3><button onClick={() => navTo("contact")}>Contact us</button><button onClick={() => navTo("shipping")}>Shipping & delivery</button><button onClick={() => navTo("refunds")}>Returns & refunds</button><button onClick={() => navTo("About")}>Our story</button></div>

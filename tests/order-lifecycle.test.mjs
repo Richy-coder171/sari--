@@ -202,3 +202,11 @@ test('10. production requires a secure public base URL', () => {
   assert.equal(requiredPublicBaseUrl('https://shop.example/path', 'production'), 'https://shop.example')
   assert.equal(requiredPublicBaseUrl('', 'development'), '')
 })
+
+test('11. COD admin actions require delivery and confirmed return receipt', async () => {
+  const admin = await readFile(new URL('../frontend/src/pages/admin/AdminPage.tsx', import.meta.url), 'utf8')
+  assert.match(admin, /order\.paymentMethod === "cod" && order\.status === "delivered" && order\.paymentStatus === "due"/)
+  assert.match(admin, /order\.paymentMethod === "cod" && order\.status === "shipped" && !order\.deliveryRefusedAt/)
+  assert.match(admin, /window\.confirm\(`Confirm that the refused parcel/)
+  assert.match(admin, /JSON\.stringify\(\{ action: "delivery_refused", confirmed: true \}\)/)
+})

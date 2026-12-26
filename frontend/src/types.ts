@@ -5,17 +5,32 @@ export type Order = {
   orderNumber: string;
   status: string;
   total: number;
+  subtotal?: number;
+  deliveryFee?: number;
+  discount?: number;
   paymentMethod?: string;
   paymentStatus?: string;
   email?: string;
+  customerName?: string;
   phone?: string;
+  address?: {
+    recipientName?: string;
+    phone?: string;
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
+  };
   courier?: string;
   tracking?: string;
   deliveredAt?: string;
+  deliveryRefusedAt?: string;
   createdAt?: string;
   items?: Array<{
     id: string;
     productName: string;
+    image?: string;
     quantity: number;
     blouseOption: string;
     returnStatus?: string | null;

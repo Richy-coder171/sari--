@@ -239,6 +239,41 @@ export async function releaseOrderStock({ orderId, reason, OrderModel, ProductMo
   return true
 }
 
+export async function releaseRefusedDeliveryStock({ orderId, OrderModel, ProductModel, now = new Date() }) {
+  let order = await OrderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: 'shipped',
+      paymentMethod: 'cod',
+      stockReservationStatus: 'reserved',
+      stockReleasedAt: { $exists: false },
+      deliveryRefusedAt: { $exists: false },
+    },
+    { $set: { status: 'returned', stockReservationStatus: 'releasing', deliveryRefusedAt: now } },
+    { new: true },
+  )
+  if (!order) {
+    order = await OrderModel.findById(orderId)
+    if (!order || order.status !== 'returned' || !order.deliveryRefusedAt || order.stockReservationStatus !== 'releasing') return false
+  }
+
+  for (const line of order.lines) {
+    const key = line.reservationKey || reservationKey(order._id, line._id)
+    await ProductModel.findOneAndUpdate(
+      { _id: line.productId, reservationKeys: key },
+      { $pull: { reservationKeys: key }, $inc: { stock: line.quantity } },
+      { new: true },
+    )
+  }
+
+  const released = await OrderModel.findOneAndUpdate(
+    { _id: order._id, status: 'returned', stockReservationStatus: 'releasing' },
+    { $set: { stockReservationStatus: 'released', stockReleasedAt: now } },
+    { new: true },
+  )
+  return Boolean(released)
+}
+
 export async function releaseExpiredReservations({ OrderModel, ProductModel, now = new Date(), ttlMs = RESERVATION_TTL_MS }) {
   const stale = await OrderModel.find({
     status: 'pending',

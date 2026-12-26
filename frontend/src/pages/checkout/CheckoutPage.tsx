@@ -131,6 +131,7 @@ export default function CheckoutPage({ cartId, onBack, user, lines, promoCode = 
             try {
               await request("/payments/verify", { method: "POST", body: JSON.stringify({ ...response, orderId: result.order.id }) });
               sessionStorage.removeItem("sumitra-checkout-key");
+              sessionStorage.setItem(`sumitra-order-number:${result.order.id}`, result.order.orderNumber);
               window.location.assign(`/orders/${result.order.id}/confirmation`);
             } catch (caught) {
               setError(caught instanceof Error ? caught.message : "We could not verify your payment. Please contact customer care.");
@@ -144,9 +145,16 @@ export default function CheckoutPage({ cartId, onBack, user, lines, promoCode = 
       }
       sessionStorage.removeItem("sumitra-checkout-key");
       setCheckoutKey(crypto.randomUUID());
+      sessionStorage.setItem(`sumitra-order-number:${result.order.id}`, result.order.orderNumber);
       window.location.assign(`/orders/${result.order.id}/confirmation`);
     } catch (caught) {
       setError((caught as Error).message);
+      if (!user && phoneVerified) {
+        setPhoneVerified(false);
+        setOtpSent(false);
+        setOtpCode("");
+        setStatus("Verify your mobile number again before retrying your order.");
+      }
       setBusy(false);
     }
   }

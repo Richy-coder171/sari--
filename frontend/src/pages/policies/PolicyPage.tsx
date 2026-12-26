@@ -1,12 +1,12 @@
 import { PageFrame } from "../PageFrame";
-import { brand } from "../../config/brand";
+import { brand, isPlaceholder } from "../../config/brand";
 
 export const policyCopy: Record<string, { title: string; body: string[] }> = {
   privacy: {
     title: "Privacy",
     body: [
       "Sumitra Collection uses the details you share — your name, contact information, delivery address and order history — to fulfil orders, provide customer support and protect your account.",
-      "We do not sell customer data. Payment details are handled securely by our payment partner, and our team only accesses the information needed to serve your order.",
+      "We do not sell customer data, and our team only accesses the information needed to serve your order.",
       "You can ask us to update or remove your account details by writing to our customer care team.",
     ],
   },
@@ -16,7 +16,7 @@ export const policyCopy: Record<string, { title: string; body: string[] }> = {
       "Product availability, prices and delivery estimates are confirmed at checkout. All listed prices are in Indian Rupees and include applicable taxes.",
       "Handwoven sarees may carry small irregularities in weave, colour or finish — these are part of their handmade character, not defects.",
       "Orders are subject to stock confirmation and delivery to serviceable Indian addresses. Our team will contact you if an item becomes unavailable.",
-      `Use of this website and any promotional code is subject to these terms. For order or account help, write to ${brand.supportEmail}.`,
+      `Use of this website and any promotional code is subject to these terms.${isPlaceholder(brand.supportEmail) ? "" : ` For order or account help, write to ${brand.supportEmail}.`}`,
     ],
   },
   shipping: {
@@ -38,11 +38,11 @@ export const policyCopy: Record<string, { title: string; body: string[] }> = {
   contact: {
     title: "Contact Sumitra Collection",
     body: [
-      `Showroom: ${brand.storeAddress}`,
-      `WhatsApp: ${brand.whatsappNumber}`,
-      `Email: ${brand.supportEmail}`,
-      `Instagram: ${brand.instagramHandle}`,
-      `Customer care hours: ${brand.careHours}. For styling advice, order updates or returns, send us a message on WhatsApp and our team will be glad to help.`,
+      ...(!isPlaceholder(brand.storeAddress) ? [`Showroom: ${brand.storeAddress}`] : []),
+      ...(!isPlaceholder(brand.whatsappNumber) ? [`WhatsApp: ${brand.whatsappNumber}`] : []),
+      ...(!isPlaceholder(brand.supportEmail) ? [`Email: ${brand.supportEmail}`] : []),
+      ...(!isPlaceholder(brand.instagramHandle) ? [`Instagram: ${brand.instagramHandle}`] : []),
+      ...(!isPlaceholder(brand.careHours) ? [`Customer care hours: ${brand.careHours}.`] : []),
     ],
   },
 };
@@ -55,7 +55,7 @@ export default function PolicyPage({ page, onBack }: { page: keyof typeof policy
         {policy.body.map((paragraph) => <p key={paragraph} className="mb-4 last:mb-0">{paragraph}</p>)}
         <div className="surface-soft mt-6 p-4 text-[13px] leading-6 text-[#6A565B]">
           <p>{brand.name} · {brand.tagline}</p>
-          <p>{brand.storeAddress} · {brand.careHours}</p>
+          {(!isPlaceholder(brand.storeAddress) || !isPlaceholder(brand.careHours)) && <p>{[!isPlaceholder(brand.storeAddress) ? brand.storeAddress : "", !isPlaceholder(brand.careHours) ? brand.careHours : ""].filter(Boolean).join(" · ")}</p>}
         </div>
       </div>
     </PageFrame>
