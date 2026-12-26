@@ -1,15 +1,38 @@
-# Vastraa sari storefront
+# Sumitra Collection — Traditional Sari Shop
 
-A mobile-first sari storefront built with React, Vite, Express, Node.js, and MongoDB (MERN).
+A mobile-first traditional sari storefront built with React, Vite, Express, Node.js, and MongoDB (MERN). The warm, editorial storefront showcases handpicked Banarasi, Kanjivaram, Organza, Chiffon, Bridal, and handloom collections.
+
+## Brand configuration
+
+Shop contact details, the promo code, and delivery thresholds live in one place:
+
+- `frontend/src/config/brand.ts`
+
+Before launch, replace the four placeholder values in that file with the shop's real details:
+
+- `[Store Address]`
+- `[WhatsApp Number]`
+- `[Support Email]`
+- `[Instagram Handle]`
+
+The same file controls the Sumitra Collection wordmark, tagline, free-delivery threshold (₹5,000), delivery charge (₹99), and the `SUMITRA10` promo code (10% off). Keep `promoCode` and `promoPercent` aligned with `PROMO_CODE` and `PROMO_PERCENT` in `backend/routes/commerce.mjs`.
 
 ## Project layout
 
-- `frontend/src/App.tsx` is the storefront shell and route state.
-- `frontend/src/pages/auth/` contains sign-in and account access screens.
-- `frontend/src/pages/commerce/` contains customer account, checkout, admin, and policy screens.
-- `frontend/src/index.css` contains the shared storefront styles; `frontend/public/vastraa/` contains product imagery.
+- `frontend/src/App.tsx` is the storefront shell, route state, catalog, product detail, and cart drawer; `frontend/src/types.ts` holds shared frontend types.
+- `frontend/src/config/brand.ts` centralizes Sumitra Collection brand details, contact placeholders, WhatsApp/Instagram/email links, and promo helpers.
+- `frontend/src/lib/api.ts` is the shared API client with CSRF and cart-session handling; `frontend/src/lib/images.ts` resolves product imagery; `frontend/src/lib/motion.ts` holds shared Framer Motion variants.
+- `frontend/src/main.tsx` mounts React with global `MotionConfig reducedMotion="user"`.
+- `frontend/src/pages/auth/LoginPage.tsx` contains the sign-in screen with mobile OTP, email/password, password visibility toggle, and WhatsApp/Google/Apple social options.
+- `frontend/src/pages/account/` contains the customer account, create-account, and password-reset pages.
+- `frontend/src/pages/admin/AdminPage.tsx` contains the store owner's catalog, order, and return management screens, including valid order-status transitions.
+- `frontend/src/pages/checkout/CheckoutPage.tsx` contains checkout; `frontend/src/pages/policies/PolicyPage.tsx` contains the customer care policies.
+- `frontend/src/pages/PageFrame.tsx` holds the shared page shell and form styles.
+- `frontend/src/index.css` contains the shared alabaster, maroon, gold, and charcoal storefront styles; `frontend/public/sumitra/` contains product imagery.
 - `backend/api.mjs` is the Express API/static server entry point; `backend/routes/` contains commerce and upload handlers.
-- `backend/models.mjs` defines the Mongoose collections and seeds the starter catalog; `backend/security.mjs` contains shared session, password, CSRF, and email helpers.
+- `backend/models.mjs` defines the Mongoose collections, database connection, and starter catalog seed.
+- `backend/services/` contains order-lifecycle helpers (`order-lifecycle.mjs`) and session, password, CSRF, and email helpers (`security.mjs`).
+- `tests/` contains the order lifecycle unit tests and the COD checkout integration test.
 
 ## Run locally
 
@@ -41,8 +64,9 @@ The API serves database-backed products, guest carts, and newsletter subscriptio
 ## Store workflows
 
 - Customer accounts use bcrypt password hashes, HTTP-only session cookies, CSRF checks, login/reset rate limits, Indian phone OTP, saved addresses, wishlists, and order history. Configure SMTP and Twilio for delivery outside local development.
-- Checkout validates the address and cart on the server, snapshots product names/prices, atomically reduces each product's stock with a MongoDB conditional update, adds ₹99 delivery below ₹5,000, and creates a Razorpay order. Payment signatures and webhook signatures are checked server-side; webhook processing is idempotent.
-- Admin users can create/edit products, update stock, upload JPG/PNG/WebP/AVIF images (8 MB max), hide products, update orders and courier tracking, and approve/reject returns or start Razorpay refunds.
+- Checkout validates the address and cart on the server, snapshots product names/prices, atomically reduces each product's stock with a MongoDB conditional update, adds ₹99 delivery below ₹5,000, applies the `SUMITRA10` promo, and creates a Razorpay order when online payments are enabled. Payment signatures and webhook signatures are checked server-side; webhook processing is idempotent.
+- Checkout reads `/api/checkout/config`: with online payments enabled, guests can pay online without an OTP step; with Cash on Delivery, guest checkout requires verified mobile OTP.
+- Admin users can create/edit products with fabric, colour, occasion, care, and blouse details, update stock, upload JPG/PNG/WebP/AVIF images (8 MB max), hide products, update orders through valid lifecycle transitions with courier tracking, and approve/reject/refund returns.
 - Reviews are restricted to account holders with an order item. Return requests are accepted for seven days after delivery. Privacy, Terms, Shipping, Returns and Contact pages are available in the footer.
 
 ## Configure integrations
@@ -55,7 +79,15 @@ To grant the first administrator after registering that account, run this in `mo
 db.users.updateOne({ email: 'owner@example.com' }, { $set: { role: 'admin' } })
 ```
 
-Uploads default to `frontend/public/vastraa/uploads` locally. On a hosted service, set `UPLOAD_DIR` to a persistent disk mount so product images survive deploys. Keep that directory backed up with the database.
+Uploads default to `frontend/public/sumitra/uploads` locally. On a hosted service, set `UPLOAD_DIR` to a persistent disk mount so product images survive deploys. Keep that directory backed up with the database.
+
+## Verification
+
+```bash
+npx tsc --noEmit
+npx vite build
+node --test
+```
 
 ## Deployment and backups
 
@@ -64,13 +96,13 @@ Deploy the built frontend and Express API together, provide MongoDB, set all pro
 Back up MongoDB with:
 
 ```bash
-mongodump --uri="$MONGODB_URI" --archive="vastraa-$(date +%F).archive" --gzip
+mongodump --uri="$MONGODB_URI" --archive="sumitra-$(date +%F).archive" --gzip
 ```
 
 Restore a backup with:
 
 ```bash
-mongorestore --uri="$MONGODB_URI" --archive=vastraa-YYYY-MM-DD.archive --gzip --drop
+mongorestore --uri="$MONGODB_URI" --archive=sumitra-YYYY-MM-DD.archive --gzip --drop
 ```
 
 Back up the upload directory separately. Check a restore on a staging database before relying on a backup.

@@ -1,10 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import nodemailer from 'nodemailer'
-import { AuthSession, User } from './models.mjs'
+import { AuthSession, User } from '../models.mjs'
 
-const SESSION_COOKIE='vastraa_session'
-const CSRF_COOKIE='vastraa_csrf'
+const SESSION_COOKIE='sumitra_session'
+const CSRF_COOKIE='sumitra_csrf'
 const SESSION_DAYS=30
 export const sha256=value=>createHash('sha256').update(value).digest('hex')
 export const safeEqual=(left,right)=>{const a=Buffer.from(String(left??''));const b=Buffer.from(String(right??''));return a.length===b.length&&timingSafeEqual(a,b)}

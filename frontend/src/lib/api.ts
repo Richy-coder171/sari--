@@ -1,5 +1,5 @@
 let csrfToken = "";
-const cartKey = "vastraa-cart-id";
+const cartKey = "sumitra-cart-id";
 
 export function getCartSessionId() {
   let sessionId = localStorage.getItem(cartKey);

@@ -4,15 +4,15 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Cart, Order, Payment, Product, Review, StoreReturn, Subscriber, User } from './models.mjs'
-import { ensureDatabase } from './db.mjs'
+import { ensureDatabase } from './models.mjs'
 import { handleCommerce } from './routes/commerce.mjs'
 import { uploadProductImage } from './routes/upload.mjs'
-import { sendMail } from './security.mjs'
-import { paymentEventUpdate, processCapturedPayment, releaseExpiredReservations, requiredPublicBaseUrl } from './order-lifecycle.mjs'
+import { sendMail } from './services/security.mjs'
+import { paymentEventUpdate, processCapturedPayment, releaseExpiredReservations, requiredPublicBaseUrl } from './services/order-lifecycle.mjs'
 
 const root=path.dirname(fileURLToPath(import.meta.url))
 const distDirectory=path.resolve(root,'../frontend/dist')
-const uploadDirectory=path.resolve(process.env.UPLOAD_DIR||path.join(root,'../frontend/public/vastraa/uploads'))
+const uploadDirectory=path.resolve(process.env.UPLOAD_DIR||path.join(root,'../frontend/public/sumitra/uploads'))
 const app=express()
 let reservationReaper
 app.disable('x-powered-by')
@@ -20,7 +20,9 @@ app.set('trust proxy',1)
 
 app.post('/api/payments/webhook',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
   try{
+    if(process.env.PAYMENTS_ENABLED!=='true')return res.status(404).json({error:'Online payments are disabled.'})
     await ensureDatabase();const raw=req.body;const signature=req.get('x-razorpay-signature');const eventId=req.get('x-razorpay-event-id');const secret=process.env.RAZORPAY_WEBHOOK_SECRET
+    if(!Buffer.isBuffer(raw))return res.status(400).json({error:'Invalid webhook payload.'})
     if(!secret||!signature||!eventId)return res.status(400).json({error:'Webhook verification is not configured.'})
     const expected=createHmac('sha256',secret).update(raw).digest();let received;try{received=Buffer.from(signature,'hex')}catch{received=Buffer.alloc(0)}
     if(expected.length!==received.length||!timingSafeEqual(expected,received))return res.status(400).json({error:'Invalid webhook signature.'})
@@ -30,7 +32,7 @@ app.post('/api/payments/webhook',express.raw({type:'application/json',limit:'256
       const status=event.event==='payment.captured'?'captured':'failed'
       const eventUpdate=paymentEventUpdate([],eventId,status);const eventFilter={providerOrderId:providerPayment.order_id,amountPaise:providerPayment.amount,webhookEventIds:{$ne:eventId},status:{$nin:status==='failed'?['captured','refund_pending','refunded']:['refund_pending','refunded']}}
       const payment=eventUpdate&&await Payment.findOneAndUpdate(eventFilter,{$addToSet:{webhookEventIds:eventId},$set:{...eventUpdate.$set,providerPaymentId:providerPayment.id}},{new:true})
-      if(payment&&status==='captured')await processCapturedPayment({payment,OrderModel:Order,ProductModel:Product,CartModel:Cart,UserModel:User,sendMailFn:sendMail,refundPayment:async record=>{const key=process.env.RAZORPAY_KEY_ID;const secret=process.env.RAZORPAY_KEY_SECRET;if(!key||!secret)throw new Error('Razorpay refund credentials are unavailable.');const response=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(providerPayment.id)}/refund`,{method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,'Content-Type':'application/json'},body:JSON.stringify({amount:record.amountPaise,notes:{vastraa_order_id:String(record.orderId),reason:'late_payment_after_stock_release'}})});if(!response.ok)throw new Error('Razorpay could not refund a late payment.');return response.json()}})
+      if(payment&&status==='captured')await processCapturedPayment({payment,OrderModel:Order,ProductModel:Product,CartModel:Cart,UserModel:User,sendMailFn:sendMail,refundPayment:async record=>{const key=process.env.RAZORPAY_KEY_ID;const secret=process.env.RAZORPAY_KEY_SECRET;if(!key||!secret)throw new Error('Razorpay refund credentials are unavailable.');const response=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(providerPayment.id)}/refund`,{method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,'Content-Type':'application/json'},body:JSON.stringify({amount:record.amountPaise,notes:{sumitra_order_id:String(record.orderId),reason:'late_payment_after_stock_release'}})});if(!response.ok)throw new Error('Razorpay could not refund a late payment.');return response.json()}})
     }
     const refund=event.payload?.refund?.entity
     if(event.event==='refund.processed'&&refund?.id){await Payment.findOneAndUpdate({providerRefundId:refund.id,status:'refund_pending'},{$set:{status:'refunded'}},{new:true});const item=await StoreReturn.findOneAndUpdate({providerRefundId:refund.id,status:'refund_pending'},{$set:{status:'refunded'}},{new:true});if(item){const payment=await Payment.findOne({orderId:item.orderId});const totals=await StoreReturn.aggregate([{$match:{orderId:item.orderId,status:'refunded'}},{$group:{_id:null,total:{$sum:'$refundAmountPaise'}}}]);if(payment&&Number(totals[0]?.total||0)>=payment.amountPaise){payment.status='refunded';await payment.save()}}}
@@ -48,12 +50,27 @@ app.use('/api',async(req,res,next)=>{
 })
 
 function productView(product,rating=''){
-  return{id:product._id,name:product.name,image:product.image,price:product.pricePaise/100,category:product.category,note:product.note,stock:product.stock,rating}
+  return{
+    id:product._id,
+    name:product.name,
+    image:product.image,
+    price:product.pricePaise/100,
+    category:product.category,
+    note:product.note,
+    stock:product.stock,
+    rating,
+    description:product.description||'',
+    material:product.material||'',
+    color:product.color||'',
+    careInstructions:product.careInstructions||'',
+    blouseDetails:product.blouseDetails||'',
+    occasion:product.occasion||'',
+  }
 }
 async function ratingsFor(ids){
   const rows=await Review.aggregate([{$match:{productId:{$in:ids},isVisible:true}},{$group:{_id:'$productId',average:{$avg:'$rating'},count:{$sum:1}}}]);return new Map(rows.map(row=>[row._id,`${row.average.toFixed(1)} · ${row.count} reviews`]))
 }
-app.get('/api/health',(_req,res)=>res.json({ok:true,service:'vastraa-api',database:'mongodb',state:'connected'}))
+app.get('/api/health',(_req,res)=>res.json({ok:true,service:'sumitra-api',database:'mongodb',state:'connected'}))
 app.get('/api/products',async(req,res,next)=>{
   try{const filter={isVisible:true};if(req.query.category&&req.query.category!=='All sarees')filter.category=String(req.query.category);const products=await Product.find(filter).sort({createdAt:1,_id:1}).lean();const ratings=await ratingsFor(products.map(item=>item._id));return res.json({products:products.map(item=>productView(item,ratings.get(item._id)||''))})}catch(error){return next(error)}
 })
@@ -90,7 +107,7 @@ app.post('/api/admin/uploads',async(req,res,next)=>{try{await uploadProductImage
 
 async function serveStatic(req,res){
   let requestedPath;try{requestedPath=decodeURIComponent(new URL(req.url||'/', 'http://localhost').pathname)}catch{return res.status(400).send('Malformed URL')}
-  const isUpload=requestedPath.startsWith('/vastraa/uploads/');const selectedRoot=isUpload?uploadDirectory:distDirectory;const relative=isUpload?requestedPath.slice('/vastraa/uploads/'.length):requestedPath==='/'?'index.html':`.${requestedPath}`;const filePath=path.resolve(selectedRoot,relative)
+  const isUpload=requestedPath.startsWith('/sumitra/uploads/');const selectedRoot=isUpload?uploadDirectory:distDirectory;const relative=isUpload?requestedPath.slice('/sumitra/uploads/'.length):requestedPath==='/'?'index.html':`.${requestedPath}`;const filePath=path.resolve(selectedRoot,relative)
   if(!filePath.startsWith(`${selectedRoot}${path.sep}`))return res.status(403).send('Forbidden')
   try{const info=await stat(filePath);const actual=info.isDirectory()?path.join(filePath,'index.html'):filePath;const body=await readFile(actual);const extension=path.extname(actual);const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.avif':'image/avif','.webp':'image/webp','.ico':'image/x-icon'}[extension]||'application/octet-stream';res.set('Content-Type',type);if(extension==='.html')res.set('Cache-Control','no-cache');return res.send(body)}catch{if(/^\/(about|favorites|login|account|admin|checkout|create-account|reset-password|privacy|terms|shipping|refunds|contact|orders\/[0-9a-f-]+\/confirmation|products\/[a-z0-9-]+|collections\/[a-z0-9-]+)$/.test(requestedPath)){try{return res.set('Content-Type','text/html; charset=utf-8').set('Cache-Control','no-cache').send(await readFile(path.join(distDirectory,'index.html')))}catch{}}return res.status(404).send('Not found')}
 }
@@ -99,9 +116,10 @@ app.use((error,req,res,_next)=>{
   if(res.headersSent)return
   if(error instanceof SyntaxError&&'body' in error)return res.status(400).json({error:'Request body must be valid JSON.'})
   if(error.statusCode)return res.status(error.statusCode).json({error:error.message})
-  console.error('Vastraa API error:',error);return res.status(503).json({error:'Store data is temporarily unavailable.'})
+  console.error('Sumitra Collection API error:',error);return res.status(503).json({error:'Store data is temporarily unavailable.'})
 })
 
 export const handleApi=app
-export function startServer(){if(process.env.NODE_ENV==='production')process.env.PUBLIC_BASE_URL=requiredPublicBaseUrl(process.env.PUBLIC_BASE_URL,process.env.NODE_ENV);const port=Number(process.env.API_PORT||process.env.PORT||8787);return app.listen(port,'0.0.0.0',()=>console.log(`Vastraa Express API listening on port ${port}`))}
+export function stopReservationReaper(){if(reservationReaper){clearInterval(reservationReaper);reservationReaper=undefined}}
+export function startServer(){if(process.env.NODE_ENV==='production')process.env.PUBLIC_BASE_URL=requiredPublicBaseUrl(process.env.PUBLIC_BASE_URL,process.env.NODE_ENV);const port=Number(process.env.API_PORT||process.env.PORT||8787);return app.listen(port,'0.0.0.0',()=>console.log(`Sumitra Collection API listening on port ${port}`))}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))startServer()

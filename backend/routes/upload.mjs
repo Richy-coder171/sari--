@@ -3,11 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { getSession, verifyCsrf } from '../security.mjs'
-import { uploadAuthorized } from '../order-lifecycle.mjs'
+import { getSession, verifyCsrf } from '../services/security.mjs'
+import { uploadAuthorized } from '../services/order-lifecycle.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
-const directory = path.resolve(process.env.UPLOAD_DIR || path.join(root, '../frontend/public/vastraa/uploads'))
+const directory = path.resolve(process.env.UPLOAD_DIR || path.join(root, '../frontend/public/sumitra/uploads'))
 const mimeExtensions = new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp'],['image/avif','avif']])
 const json=(response,status,value)=>{response.statusCode=status;response.setHeader('Content-Type','application/json; charset=utf-8');response.end(JSON.stringify(value))}
 
@@ -28,5 +28,5 @@ export async function uploadProductImage(request,response){
   const validSignature=extension==='jpg'?data.length>3&&data[0]===0xff&&data[1]===0xd8&&data[2]===0xff:extension==='png'?data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):extension==='webp'?data.length>12&&data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WEBP':extension==='avif'?data.length>12&&data.toString('ascii',4,12).includes('ftypavif'):false
   if(!validSignature)return json(response,400,{error:'The file content does not match a supported image format.'})
   await mkdir(directory,{recursive:true});const filename=`${Date.now()}-${randomBytes(6).toString('hex')}.${extension}`;await writeFile(path.join(directory,filename),data,{flag:'wx'})
-  return json(response,201,{url:`/vastraa/uploads/${filename}`})
+  return json(response,201,{url:`/sumitra/uploads/${filename}`})
 }

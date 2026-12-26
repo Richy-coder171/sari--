@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { StoreReturn } from '../backend/models.mjs'
-import { verifyCsrf } from '../backend/security.mjs'
+import { verifyCsrf } from '../backend/services/security.mjs'
 import {
   canAttachVerifiedPhone,
   checkoutFingerprint,
@@ -16,7 +16,7 @@ import {
   returnTransitionAllowed,
   sendOrderEmailSafely,
   uploadAuthorized,
-} from '../backend/order-lifecycle.mjs'
+} from '../backend/services/order-lifecycle.mjs'
 
 function memoryStore(initialOrder, initialProduct) {
   const order = structuredClone(initialOrder)
@@ -43,7 +43,7 @@ function memoryStore(initialOrder, initialProduct) {
     find(filter) {
       return {
         select() { return this },
-        async lean() { return order.status === filter.status && order.createdAt <= filter.createdAt.$lte ? [{ _id: order._id }] : [] },
+        async lean() { return order.status === filter.status && (filter.paymentMethod.$ne !== order.paymentMethod) && order.createdAt <= filter.createdAt.$lte ? [{ _id: order._id }] : [] },
       }
     },
   }
@@ -62,7 +62,7 @@ function memoryStore(initialOrder, initialProduct) {
 }
 
 const makeOrder = (overrides = {}) => ({
-  _id: 'order-1', status: 'pending', stockReservationStatus: 'reserved', createdAt: new Date('2026-12-26T00:00:00Z'),
+  _id: 'order-1', status: 'pending', paymentMethod: 'razorpay', stockReservationStatus: 'reserved', createdAt: new Date('2026-12-26T00:00:00Z'),
   lines: [{ _id: 'line-1', productId: 'sari-1', quantity: 2, unitPricePaise: 125000, reservationKey: 'order-1:line-1' }],
   cartId: 'cart-1', guestEmail: 'buyer@example.com', orderNumber: 'VS-1', totalPaise: 250000, ...overrides,
 })
@@ -78,6 +78,12 @@ test('1. timeout and cancellation release reserved stock once; late payment reac
     assert.equal(order.stockReservationStatus, 'released')
     assert.equal(await releaseExpiredReservations({ OrderModel, ProductModel, now, ttlMs: 30 * 60_000 }), 0)
     assert.equal(product.stock, 5)
+  })
+  await t.test('the 30-minute payment reaper ignores Cash on Delivery orders', async () => {
+    const { order, product, OrderModel, ProductModel } = memoryStore(makeOrder({ paymentMethod: 'cod' }), makeProduct())
+    assert.equal(await releaseExpiredReservations({ OrderModel, ProductModel, now: new Date('2026-12-27T00:00:00Z'), ttlMs: 30 * 60_000 }), 0)
+    assert.equal(order.status, 'pending')
+    assert.equal(product.stock, 3)
   })
   await t.test('explicit cancellation returns stock and late captured payment reserves it again', async () => {
     const { order, product, OrderModel, ProductModel } = memoryStore(makeOrder(), makeProduct())
@@ -165,8 +171,8 @@ test('7. account and admin routes share the login page and both API clients use 
   assert.match(app, /screen==="Admin"[\s\S]*?:loginPage/)
   assert.match(api, /let csrfToken = ""/)
   const session = { csrfToken: 'same-token' }
-  assert.equal(verifyCsrf({ headers: { cookie: 'vastraa_csrf=same-token', 'x-csrf-token': 'same-token' } }, session), true)
-  assert.equal(verifyCsrf({ headers: { cookie: 'vastraa_csrf=other', 'x-csrf-token': 'same-token' } }, session), false)
+  assert.equal(verifyCsrf({ headers: { cookie: 'sumitra_csrf=same-token', 'x-csrf-token': 'same-token' } }, session), true)
+  assert.equal(verifyCsrf({ headers: { cookie: 'sumitra_csrf=other', 'x-csrf-token': 'same-token' } }, session), false)
 })
 
 test('8. a failed email delivery does not fail payment processing', async () => {
@@ -176,10 +182,16 @@ test('8. a failed email delivery does not fail payment processing', async () => 
   assert.equal(logs.length, 1)
 })
 
-test('9. login uses Vastraa branding, no dead social actions, and policy links', async () => {
+test('9. login uses Sumitra Collection branding, working social options, and policy links', async () => {
   const login = await readFile(new URL('../frontend/src/pages/auth/LoginPage.tsx', import.meta.url), 'utf8')
-  assert.match(login, /Sign In \| Vastraa/)
-  assert.doesNotMatch(login, /WhatsApp|Google|Apple|onSocialAuth/)
+  const brand = await readFile(new URL('../frontend/src/config/brand.ts', import.meta.url), 'utf8')
+  assert.match(login, /brand\.name/)
+  assert.match(brand, /Sumitra Collection/)
+  assert.match(login, /Continue with WhatsApp/)
+  assert.match(login, /Continue with Google/)
+  assert.match(login, /Continue with Apple/)
+  assert.match(login, /onSocialAuth/)
+  assert.match(login, /whatsappHref/)
   assert.match(login, /onPolicy\?\.\("terms"\)/)
   assert.match(login, /onPolicy\?\.\("privacy"\)/)
 })

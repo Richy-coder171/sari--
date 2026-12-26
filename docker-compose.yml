@@ -3,13 +3,13 @@ services:
     image: mongo:8
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: vastraa
-      MONGO_INITDB_ROOT_PASSWORD: vastraa_local_dev
-      MONGO_INITDB_DATABASE: vastraa
+      MONGO_INITDB_ROOT_USERNAME: sumitra
+      MONGO_INITDB_ROOT_PASSWORD: sumitra_local_dev
+      MONGO_INITDB_DATABASE: sumitra
     ports:
       - "27017:27017"
     volumes:
-      - vastraa-mongodb:/data/db
+      - sumitra-mongodb:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -17,4 +17,4 @@ services:
       retries: 10
 
 volumes:
-  vastraa-mongodb:
+  sumitra-mongodb:

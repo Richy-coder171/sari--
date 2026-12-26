@@ -1,5 +1,5 @@
 {
-  "name": "figma-make-app",
+  "name": "sumitra-collection",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -30,6 +30,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
+    "mongodb-memory-server": "10.4.3",
     "oxfmt": "^0.76.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",

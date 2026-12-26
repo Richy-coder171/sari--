@@ -1,0 +1,41 @@
+export type User = { id: string; email: string; fullName: string; phone?: string; role: string };
+export type Address = { id: string; recipientName: string; phone: string; line1: string; line2?: string; city: string; state: string; postalCode: string; isDefault?: boolean };
+export type Order = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  total: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  email?: string;
+  phone?: string;
+  courier?: string;
+  tracking?: string;
+  deliveredAt?: string;
+  createdAt?: string;
+  items?: Array<{
+    id: string;
+    productName: string;
+    quantity: number;
+    blouseOption: string;
+    returnStatus?: string | null;
+    reviewed: boolean;
+  }>;
+};
+export type Product = {
+  id: string;
+  name: string;
+  image: string;
+  price: number;
+  category: string;
+  note: string;
+  rating?: string;
+  description?: string;
+  material?: string;
+  color?: string;
+  careInstructions?: string;
+  blouseDetails?: string;
+  occasion?: string;
+  visible?: boolean;
+  stock?: number;
+};
