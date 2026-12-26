@@ -37,8 +37,21 @@ function ProductCard({ product, onOpen, wished, toggleWish, index = 0 }: { produ
   </article>;
 }
 
+function StorefrontSkeleton() {
+  return <div className="loading-screen" role="status" aria-label="Loading Vastraa storefront">
+    <span className="sr-only">Loading the collection…</span>
+    <div className="loading-announcement"><span className="skeleton-block"/><span className="skeleton-block"/></div>
+    <header className="loading-header"><span className="skeleton-block loading-menu"/><span className="skeleton-block loading-wordmark"/><div><span className="skeleton-block loading-icon"/><span className="skeleton-block loading-icon"/><span className="skeleton-block loading-icon"/></div></header>
+    <main>
+      <section className="loading-hero"><div className="loading-hero-copy"><span className="skeleton-block loading-kicker"/><span className="skeleton-block loading-title"/><span className="skeleton-block loading-title loading-title-short"/><span className="skeleton-block loading-description"/><span className="skeleton-block loading-description loading-description-short"/><span className="skeleton-block loading-button"/></div><span className="skeleton-block loading-photo"/></section>
+      <section className="loading-products" aria-hidden="true"><span className="skeleton-block loading-kicker"/><span className="skeleton-block loading-heading"/><div className="loading-product-grid">{[0, 1, 2, 3].map((item) => <article className="loading-product" key={item}><span className="skeleton-block loading-product-photo"/><span className="skeleton-block loading-product-name"/><span className="skeleton-block loading-product-note"/><span className="skeleton-block loading-product-price"/></article>)}</div></section>
+    </main>
+  </div>;
+}
+
 export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [screen, setScreen] = useState("Home");
   const [productId, setProductId] = useState("temple-maroon");
   const [detailImage, setDetailImage] = useState("maroon");
@@ -73,7 +86,7 @@ export default function App() {
       if (cancelled) return;
       setProducts(catalog.products);
       setCart(cartResponse.cart.lines.map((line) => ({ id: line.id, quantity: line.quantity })));
-    }).catch((error: unknown) => { if (!cancelled) setNotice(error instanceof Error ? `Store connection issue: ${error.message}` : "Store connection issue."); });
+    }).catch((error: unknown) => { if (!cancelled) setNotice(error instanceof Error ? `Store connection issue: ${error.message}` : "Store connection issue."); }).finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
   }, []);
   useEffect(() => { localStorage.setItem("vastraa-wishes", JSON.stringify(wishes)); }, [wishes]);
@@ -99,6 +112,8 @@ export default function App() {
   };
   const navTo = (destination: string) => { setScreen(destination); setQuery(""); if (destination === "Collection") setFilter("All sarees"); };
   const navLinks = [["New arrivals", "New arrivals"], ["Kanjivaram", "Kanjivaram"], ["Banarasi", "Banarasi"], ["Bridal edit", "Bridal"]];
+
+  if (isLoading) return <StorefrontSkeleton/>;
 
   return <div className="storefront">
     <div className="announcement"><span>Complimentary delivery on orders over ₹5,000</span><span className="announcement-right">Thoughtfully woven. Made to be kept.</span></div>
