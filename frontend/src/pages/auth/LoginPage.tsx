@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Apple, ArrowLeft, ArrowRight, ChevronDown, Eye, EyeOff, Flower2, MessageCircle, LoaderCircle, Phone } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Eye, EyeOff, Flower2, LoaderCircle } from "lucide-react";
 
 type LoginMode = "mobile" | "password";
 type LoginSubmission = { mode: LoginMode; mobile: string; countryCode: string; email: string; password: string; code: string };
@@ -10,7 +10,7 @@ type LoginPageProps = {
   onCreateAccount?: () => void;
   onForgotPassword?: (email: string) => Promise<void>;
   onSubmit?: (values: LoginSubmission) => Promise<void>;
-  onSocialAuth?: (provider: "whatsapp" | "google" | "apple") => Promise<void>;
+  onPolicy?: (page: "terms" | "privacy") => void;
 };
 
 const containerMotion = {
@@ -22,7 +22,7 @@ const itemMotion = {
   animate: { opacity: 1, y: 0, transition: { duration: 0.42, ease: "easeOut" } },
 };
 
-export default function LoginPage({ onBack, onGuest, onCreateAccount, onForgotPassword, onSubmit, onSocialAuth }: LoginPageProps) {
+export default function LoginPage({ onBack, onGuest, onCreateAccount, onForgotPassword, onSubmit, onPolicy }: LoginPageProps) {
   const [mode, setMode] = useState<LoginMode>("mobile");
   const [countryCode, setCountryCode] = useState("+91");
   const [mobile, setMobile] = useState("");
@@ -35,7 +35,7 @@ export default function LoginPage({ onBack, onGuest, onCreateAccount, onForgotPa
   const [message, setMessage] = useState("");
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = "Sign In | SARI — Heritage Silks";
+    document.title = "Sign In | Vastraa";
     return () => { document.title = previousTitle; };
   }, []);
 
@@ -61,30 +61,14 @@ export default function LoginPage({ onBack, onGuest, onCreateAccount, onForgotPa
     }
   }
 
-  async function social(provider: "whatsapp" | "google" | "apple") {
-    setMessage("");
-    if (!onSocialAuth) {
-      setMessage(`${provider[0].toUpperCase()}${provider.slice(1)} sign-in is not connected yet.`);
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await onSocialAuth(provider);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "That sign-in option is unavailable right now.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return <MotionConfig reducedMotion="user">
     <motion.main variants={containerMotion} initial="initial" animate="animate" className="min-h-svh bg-[#FAF9F6] px-5 pb-8 text-[#1F1F1F] [font-family:Inter,Arial,sans-serif] sm:px-7">
       <div className="mx-auto w-full max-w-md">
         <motion.header variants={itemMotion} className="grid h-[76px] grid-cols-[44px_1fr_44px] items-center">
           <button type="button" onClick={onBack} aria-label="Go back" className="flex size-11 items-center justify-center rounded-full text-[#4E0D1B] transition-colors hover:bg-[#4E0D1B]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E0D1B]"><ArrowLeft size={20}/></button>
-          <div className="flex flex-col items-center leading-none" aria-label="SARI Heritage Silks">
-            <div className="flex items-center gap-1.5 text-[#4E0D1B]"><span className="font-['Playfair_Display',Georgia,serif] text-[25px] font-medium tracking-[.25em]">SARI</span><Flower2 size={17} strokeWidth={1.5}/></div>
-            <span className="mt-1 text-[9px] font-semibold tracking-[.25em] text-[#6B6B6B]">HERITAGE SILKS</span>
+          <div className="flex flex-col items-center leading-none" aria-label="Vastraa">
+            <div className="flex items-center gap-1.5 text-[#4E0D1B]"><span className="font-['Playfair_Display',Georgia,serif] text-[25px] font-medium tracking-[.12em]">Vastraa</span><Flower2 size={17} strokeWidth={1.5}/></div>
+            <span className="mt-1 text-[9px] font-semibold tracking-[.25em] text-[#6B6B6B]">HANDWOVEN SARIS</span>
           </div>
           <button type="button" onClick={onGuest} className="flex min-h-11 items-center justify-end rounded-full text-sm font-medium text-[#6B6B6B] transition-colors hover:text-[#4E0D1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E0D1B]">Skip</button>
         </motion.header>
@@ -127,28 +111,13 @@ export default function LoginPage({ onBack, onGuest, onCreateAccount, onForgotPa
           {message && <p id="login-message" role="status" aria-live="polite" className="mt-2 rounded-lg bg-[#4E0D1B]/5 px-3 py-2 text-center text-sm text-[#4E0D1B]">{message}</p>}
         </motion.div>
 
-        <motion.div variants={itemMotion} className="mt-6 flex items-center gap-3" aria-label="Other sign-in options"><span className="h-px flex-1 bg-[#E4E0D9]"/><span className="whitespace-nowrap text-[10px] font-semibold tracking-[.16em] text-[#6B6B6B]">OR CONTINUE WITH</span><span className="h-px flex-1 bg-[#E4E0D9]"/></motion.div>
-        <motion.div variants={itemMotion} className="mt-4 flex justify-center gap-4">
-          <SocialButton label="WhatsApp" onClick={() => social("whatsapp")}><span className="relative flex size-5 items-center justify-center"><MessageCircle size={20}/><Phone size={9} className="absolute"/></span></SocialButton>
-          <SocialButton label="Google" onClick={() => social("google")}><GoogleMark/></SocialButton>
-          <SocialButton label="Apple" onClick={() => social("apple")}><Apple size={20} fill="currentColor" strokeWidth={1.5}/></SocialButton>
-        </motion.div>
-
         <motion.div variants={itemMotion} className="mt-6 space-y-2 text-center text-sm text-[#6B6B6B]">
-          <p>New to SARI? <button type="button" onClick={() => onCreateAccount ? onCreateAccount() : setMessage("Account creation is not connected yet.")} className="font-semibold text-[#4E0D1B] underline decoration-[#C5A059] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[#4E0D1B]">Create an account</button></p>
+          <p>New to Vastraa? <button type="button" onClick={() => onCreateAccount ? onCreateAccount() : setMessage("Account creation is not connected yet.")} className="font-semibold text-[#4E0D1B] underline decoration-[#C5A059] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[#4E0D1B]">Create an account</button></p>
           <button type="button" onClick={onGuest} className="min-h-10 px-3 font-medium text-[#4E0D1B] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-[#4E0D1B]">Explore as guest</button>
         </motion.div>
 
-        <motion.p variants={itemMotion} className="mx-auto mt-3 max-w-sm text-center text-xs leading-5 text-[#6B6B6B]">By continuing, you agree to our <button type="button" onClick={() => setMessage("Terms of Service will be available soon.")} className="underline underline-offset-2">Terms of Service</button> and <button type="button" onClick={() => setMessage("Privacy Policy will be available soon.")} className="underline underline-offset-2">Privacy Policy</button>.</motion.p>
+        <motion.p variants={itemMotion} className="mx-auto mt-3 max-w-sm text-center text-xs leading-5 text-[#6B6B6B]">By continuing, you agree to our <button type="button" onClick={() => onPolicy?.("terms")} className="underline underline-offset-2">Terms of Service</button> and <button type="button" onClick={() => onPolicy?.("privacy")} className="underline underline-offset-2">Privacy Policy</button>.</motion.p>
       </div>
     </motion.main>
   </MotionConfig>;
-}
-
-function SocialButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return <motion.button type="button" aria-label={`Continue with ${label}`} onClick={onClick} whileTap={{ scale: 0.92 }} whileHover={{ y: -2 }} transition={{ type: "spring", stiffness: 380, damping: 20 }} className="flex size-12 items-center justify-center rounded-full border border-[#D9D5CE] bg-white text-[#4E0D1B] shadow-[0_3px_10px_rgba(78,13,27,0.04)] transition-colors hover:border-[#C5A059] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4E0D1B]">{children}</motion.button>;
-}
-
-function GoogleMark() {
-  return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.52h3.24c1.9-1.75 2.98-4.32 2.98-7.37Z"/><path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.4l-3.24-2.52c-.9.6-2.04.95-3.38.95-2.6 0-4.8-1.76-5.58-4.12H3.08v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.42 13.91a6.01 6.01 0 0 1 0-3.82V7.49H3.08a10 10 0 0 0 0 9.02l3.34-2.6Z"/><path fill="#EA4335" d="M12 5.97c1.47 0 2.79.5 3.83 1.52l2.87-2.87C16.96 3 14.7 2 12 2a10 10 0 0 0-8.92 5.49l3.34 2.6C7.2 7.73 9.4 5.97 12 5.97Z"/></svg>;
 }

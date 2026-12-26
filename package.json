@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node backend/api.mjs",
+    "test": "node --test",
     "format": "oxfmt"
   },
   "dependencies": {

@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { apiRequest, clearCsrfToken, getCartSessionId } from "./lib/api";
 import LoginPage from "./pages/auth/LoginPage";
 import { AccountPage, AdminPage, CheckoutPage, CreateAccountPage, PolicyPage, ResetPasswordPage, policyCopy } from "./pages/commerce/CommercePages";
 
 type Product = { id: string; name: string; image: string; price: number; category: string; note: string; rating: string };
 type CartLine = { id: string; quantity: number };
 type StoreUser = { id: string; email: string; fullName: string; phone?: string; role: string };
-let csrfToken = "";
 const money = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 const picture = (name: string) => `/vastraa/${name}.webp`;
 const collectionCategories = ["All sarees", "Kanjivaram", "Banarasi", "Organza", "Chiffon", "Bridal"];
@@ -32,19 +32,6 @@ function routeFromLocation() {
   }
   return { screen: "Home", productId: "temple-maroon", filter: "All sarees" };
 }
-function cartSessionId() {
-  let sessionId = localStorage.getItem("vastraa-cart-id");
-  if (!sessionId) { sessionId = crypto.randomUUID(); localStorage.setItem("vastraa-cart-id", sessionId); }
-  return sessionId;
-}
-async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if(init.method&&init.method!=="GET"&&init.method!=="HEAD"&&!csrfToken){try{const identity=await fetch("/api/auth/me",{credentials:"same-origin"});if(identity.ok){const current=await identity.json() as {csrfToken?:string|null};csrfToken=current.csrfToken||""}}catch{}}
-  const response = await fetch(`/api${path}`, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Cart-Id": cartSessionId(), ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}), ...init.headers } });
-  const result = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(result.error || "The store could not complete that request.");
-  return result;
-}
-
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     menu: <path d="M4 7h16M4 12h16M4 17h16"/>, close: <path d="m6 6 12 12M18 6 6 18"/>,
@@ -127,7 +114,7 @@ export default function App() {
     });
     return () => { cancelled = true; };
   }, []);
-  useEffect(() => { apiRequest<{user:StoreUser|null;csrfToken:string|null}>("/auth/me").then((result)=>{setUser(result.user);csrfToken=result.csrfToken||""}).catch(()=>{}); }, []);
+  useEffect(() => { apiRequest<{user:StoreUser|null;csrfToken:string|null}>("/auth/me").then((result)=>setUser(result.user)).catch(()=>{}); }, []);
   useEffect(()=>{if(!user)return;apiRequest<{productIds:string[]}>("/wishlist").then(async({productIds})=>{const guests=JSON.parse(localStorage.getItem("vastraa-wishes")??"[]") as string[];const merged=[...new Set([...productIds,...guests])];setWishes(merged);await Promise.all(guests.map(productId=>apiRequest("/wishlist",{method:"PUT",body:JSON.stringify({productId,saved:true})}))) }).catch(()=>{});},[user]);
   useEffect(() => {
     const onPopState = () => {
@@ -183,12 +170,26 @@ export default function App() {
   };
   const navLinks = [["New arrivals", "New arrivals"], ["Kanjivaram", "Kanjivaram"], ["Banarasi", "Banarasi"], ["Bridal edit", "Bridal"]];
 
-  if (screen === "Login") return <LoginPage onBack={() => navTo("Home")} onGuest={() => navTo("Home")} onCreateAccount={()=>navTo("CreateAccount")} onForgotPassword={async(email)=>{await apiRequest("/auth/password-reset",{method:"POST",body:JSON.stringify({email})})}} onSubmit={async(values)=>{if(values.mode==="mobile"){const phone=`${values.countryCode}${values.mobile}`;if(!values.code){await apiRequest("/auth/otp/request",{method:"POST",body:JSON.stringify({phone})});return}const result=await apiRequest<{user:StoreUser}>("/auth/otp/verify",{method:"POST",body:JSON.stringify({phone,code:values.code})});setUser(result.user)}else{const result=await apiRequest<{user:StoreUser}>("/auth/login",{method:"POST",body:JSON.stringify({email:values.email,password:values.password})});setUser(result.user)}const me=await apiRequest<{csrfToken:string|null}>("/auth/me");csrfToken=me.csrfToken||"";navTo("Account");}}/>;
+  const loginDestination = screen === "Admin" ? "Admin" : "Account";
+  const loginPage = <LoginPage onBack={() => navTo("Home")} onGuest={() => navTo("Home")} onCreateAccount={() => navTo("CreateAccount")} onPolicy={(page) => navTo(page)} onForgotPassword={async (email) => { await apiRequest("/auth/password-reset", { method: "POST", body: JSON.stringify({ email }) }); }} onSubmit={async (values) => {
+    if (values.mode === "mobile") {
+      const phone = `${values.countryCode}${values.mobile}`;
+      if (!values.code) { await apiRequest("/auth/otp/request", { method: "POST", body: JSON.stringify({ phone }) }); return; }
+      const result = await apiRequest<{ user: StoreUser }>("/auth/otp/verify", { method: "POST", body: JSON.stringify({ phone, code: values.code }) });
+      setUser(result.user);
+    } else {
+      const result = await apiRequest<{ user: StoreUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email: values.email, password: values.password }) });
+      setUser(result.user);
+    }
+    await apiRequest<{ csrfToken: string | null }>("/auth/me");
+    navTo(loginDestination);
+  }} />;
+  if (screen === "Login") return loginPage;
   if(screen==="ResetPassword")return <ResetPasswordPage token={new URLSearchParams(window.location.search).get("token")||""} onBack={()=>navTo("Login")} onDone={()=>navTo("Login")}/>;
   if(screen==="CreateAccount")return <CreateAccountPage onBack={()=>navTo("Login")} onCreated={(created)=>{setUser(created);navTo("Account")}}/>;
-  if(screen==="Account")return user?<AccountPage user={user} onBack={()=>navTo("Home")} onAdmin={()=>navTo("Admin")} onLogout={async()=>{await apiRequest("/auth/logout",{method:"POST",body:"{}"});setUser(null);csrfToken="";navTo("Home")}}/>:<LoginPage onBack={()=>navTo("Home")} onGuest={()=>navTo("Home")} onCreateAccount={()=>navTo("CreateAccount")}/>;
-  if(screen==="Admin")return user?.role==="admin"?<AdminPage onBack={()=>navTo("Home")}/>:<LoginPage onBack={()=>navTo("Home")} onGuest={()=>navTo("Home")}/>;
-  if(screen==="Checkout")return <CheckoutPage cartId={cartSessionId()} user={user} lines={cartProducts.map(line=>({name:line.product.name,price:line.product.price,quantity:line.quantity,option:line.id.split(":")[1]}))} onBack={()=>{navTo("Home");setCartOpen(true)}}/>;
+  if(screen==="Account")return user?<AccountPage user={user} onPhoneVerified={(phone)=>setUser({...user,phone})} onBack={()=>navTo("Home")} onAdmin={()=>navTo("Admin")} onLogout={async()=>{await apiRequest("/auth/logout",{method:"POST",body:"{}"});setUser(null);clearCsrfToken();navTo("Home")}}/>:loginPage;
+  if(screen==="Admin")return user?.role==="admin"?<AdminPage onBack={()=>navTo("Home")}/>:loginPage;
+  if(screen==="Checkout")return <CheckoutPage cartId={getCartSessionId()} user={user} lines={cartProducts.map(line=>({name:line.product.name,price:line.product.price,quantity:line.quantity,option:line.id.split(":")[1]}))} onBack={()=>{navTo("Home");setCartOpen(true)}}/>;
   if(screen in policyCopy)return <PolicyPage page={screen as keyof typeof policyCopy} onBack={()=>navTo("Home")}/>;
   if(screen==="OrderConfirmation")return <section className="min-h-svh bg-[#f7f5f0] p-8 text-center"><p className="mt-24 text-sm tracking-widest text-[#7e5862]">VAStraa · THANK YOU</p><h1 className="mt-3 font-serif text-4xl text-[#4e0d1b]">Your order is confirmed.</h1><p className="mt-3">We’ll send your confirmation and tracking updates by email.</p><button className="button-dark mt-6" onClick={()=>navTo("Account")}>View your orders</button></section>;
   if (isLoading) return <StorefrontSkeleton/>;

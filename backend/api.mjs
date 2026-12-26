@@ -8,11 +8,13 @@ import { ensureDatabase } from './db.mjs'
 import { handleCommerce } from './routes/commerce.mjs'
 import { uploadProductImage } from './routes/upload.mjs'
 import { sendMail } from './security.mjs'
+import { paymentEventUpdate, processCapturedPayment, releaseExpiredReservations, requiredPublicBaseUrl } from './order-lifecycle.mjs'
 
 const root=path.dirname(fileURLToPath(import.meta.url))
 const distDirectory=path.resolve(root,'../frontend/dist')
 const uploadDirectory=path.resolve(process.env.UPLOAD_DIR||path.join(root,'../frontend/public/vastraa/uploads'))
 const app=express()
+let reservationReaper
 app.disable('x-powered-by')
 app.set('trust proxy',1)
 
@@ -26,14 +28,12 @@ app.post('/api/payments/webhook',express.raw({type:'application/json',limit:'256
     const providerPayment=event.payload?.payment?.entity
     if(providerPayment?.order_id&&['payment.captured','payment.failed'].includes(event.event)){
       const status=event.event==='payment.captured'?'captured':'failed'
-      const payment=await Payment.findOneAndUpdate({providerOrderId:providerPayment.order_id,amountPaise:providerPayment.amount,webhookEventId:{$exists:false}},{$set:{status,providerPaymentId:providerPayment.id,webhookEventId:eventId}},{new:true})
-      if(payment&&status==='captured'){
-        const order=await Order.findOneAndUpdate({_id:payment.orderId,status:'pending'},{$set:{status:'paid'}},{new:true})
-        if(order){await Cart.updateOne({_id:order.cartId},{$set:{lines:[]}});const recipient=order.guestEmail||(await User.findById(order.userId).select('email').lean())?.email;if(recipient)await sendMail({to:recipient,subject:`Vastraa order ${order.orderNumber} confirmed`,text:`Your payment is confirmed. Order ${order.orderNumber} is now being prepared.`})}
-      }
+      const eventUpdate=paymentEventUpdate([],eventId,status);const eventFilter={providerOrderId:providerPayment.order_id,amountPaise:providerPayment.amount,webhookEventIds:{$ne:eventId},status:{$nin:status==='failed'?['captured','refund_pending','refunded']:['refund_pending','refunded']}}
+      const payment=eventUpdate&&await Payment.findOneAndUpdate(eventFilter,{$addToSet:{webhookEventIds:eventId},$set:{...eventUpdate.$set,providerPaymentId:providerPayment.id}},{new:true})
+      if(payment&&status==='captured')await processCapturedPayment({payment,OrderModel:Order,ProductModel:Product,CartModel:Cart,UserModel:User,sendMailFn:sendMail,refundPayment:async record=>{const key=process.env.RAZORPAY_KEY_ID;const secret=process.env.RAZORPAY_KEY_SECRET;if(!key||!secret)throw new Error('Razorpay refund credentials are unavailable.');const response=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(providerPayment.id)}/refund`,{method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,'Content-Type':'application/json'},body:JSON.stringify({amount:record.amountPaise,notes:{vastraa_order_id:String(record.orderId),reason:'late_payment_after_stock_release'}})});if(!response.ok)throw new Error('Razorpay could not refund a late payment.');return response.json()}})
     }
     const refund=event.payload?.refund?.entity
-    if(event.event==='refund.processed'&&refund?.id){const item=await StoreReturn.findOneAndUpdate({providerRefundId:refund.id,status:'refund_pending'},{$set:{status:'refunded'}},{new:true});if(item){const payment=await Payment.findOne({orderId:item.orderId});const totals=await StoreReturn.aggregate([{$match:{orderId:item.orderId,status:'refunded'}},{$group:{_id:null,total:{$sum:'$refundAmountPaise'}}}]);if(payment&&Number(totals[0]?.total||0)>=payment.amountPaise){payment.status='refunded';await payment.save()}}}
+    if(event.event==='refund.processed'&&refund?.id){await Payment.findOneAndUpdate({providerRefundId:refund.id,status:'refund_pending'},{$set:{status:'refunded'}},{new:true});const item=await StoreReturn.findOneAndUpdate({providerRefundId:refund.id,status:'refund_pending'},{$set:{status:'refunded'}},{new:true});if(item){const payment=await Payment.findOne({orderId:item.orderId});const totals=await StoreReturn.aggregate([{$match:{orderId:item.orderId,status:'refunded'}},{$group:{_id:null,total:{$sum:'$refundAmountPaise'}}}]);if(payment&&Number(totals[0]?.total||0)>=payment.amountPaise){payment.status='refunded';await payment.save()}}}
     return res.status(200).json({received:true})
   }catch(error){console.error('Razorpay webhook error:',error);return res.status(503).json({error:'Webhook could not be processed.'})}
 })
@@ -44,7 +44,7 @@ app.use('/api',async(req,res,next)=>{
     const origin=req.get('origin');const expected=`${req.protocol}://${req.get('host')}`
     if(origin&&origin!==expected)return res.status(403).json({error:'Cross-origin requests are not allowed.'})
   }
-  try{await ensureDatabase();return next()}catch(error){console.error('MongoDB connection error:',error.message);return res.status(503).json({error:'Store data is temporarily unavailable. Check MONGODB_URI and MongoDB status.'})}
+  try{await ensureDatabase();if(!reservationReaper){reservationReaper=setInterval(()=>{void releaseExpiredReservations({OrderModel:Order,ProductModel:Product}).catch(error=>console.error('Stock reservation cleanup failed:',error))},60_000);reservationReaper.unref?.()}return next()}catch(error){console.error('MongoDB connection error:',error.message);return res.status(503).json({error:'Store data is temporarily unavailable. Check MONGODB_URI and MongoDB status.'})}
 })
 
 function productView(product,rating=''){
@@ -103,5 +103,5 @@ app.use((error,req,res,_next)=>{
 })
 
 export const handleApi=app
-export function startServer(){const port=Number(process.env.API_PORT||process.env.PORT||8787);return app.listen(port,'0.0.0.0',()=>console.log(`Vastraa Express API listening on port ${port}`))}
+export function startServer(){if(process.env.NODE_ENV==='production')process.env.PUBLIC_BASE_URL=requiredPublicBaseUrl(process.env.PUBLIC_BASE_URL,process.env.NODE_ENV);const port=Number(process.env.API_PORT||process.env.PORT||8787);return app.listen(port,'0.0.0.0',()=>console.log(`Vastraa Express API listening on port ${port}`))}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))startServer()

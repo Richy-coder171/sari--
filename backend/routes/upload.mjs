@@ -4,17 +4,18 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { getSession, verifyCsrf } from '../security.mjs'
+import { uploadAuthorized } from '../order-lifecycle.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const directory = path.resolve(process.env.UPLOAD_DIR || path.join(root, '../frontend/public/vastraa/uploads'))
 const mimeExtensions = new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp'],['image/avif','avif']])
 const json=(response,status,value)=>{response.statusCode=status;response.setHeader('Content-Type','application/json; charset=utf-8');response.end(JSON.stringify(value))}
 
-export async function uploadProductImage(database,request,response){
-  const session=await getSession(database,request)
+export async function uploadProductImage(request,response){
+  const session=await getSession(request)
   if(!session)return json(response,401,{error:'Please sign in to continue.'})
   if(session.user.role!=='admin')return json(response,403,{error:'Administrator access is required.'})
-  if(!verifyCsrf(request,session))return json(response,403,{error:'Your session check failed. Refresh the page and try again.'})
+  if(!uploadAuthorized({session,csrfValid:verifyCsrf(request,session)}))return json(response,403,{error:'Your session check failed. Refresh the page and try again.'})
   if(!String(request.headers['content-type']||'').includes('multipart/form-data'))return json(response,415,{error:'Upload an image file.'})
   let parser
   try{parser=Busboy({headers:request.headers,limits:{files:1,fileSize:8*1024*1024,fields:2}})}catch{return json(response,400,{error:'Invalid upload form.'})}
