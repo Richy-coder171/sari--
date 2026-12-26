@@ -103,7 +103,6 @@
 .wish-button:hover { transform: scale(1.04); background: var(--surface); }
 .wish-button.is-wished, .detail-wish.is-wished { color: var(--pink); }
 .wish-button.is-wished svg, .detail-wish.is-wished svg { fill: #ffb8c326; }
-.product-tag { position: absolute; top: .7rem; left: .7rem; min-height: 32px; display: flex; align-items: center; padding: .25rem .65rem; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: 13px; }
 .product-name { display: block; width: 100%; min-height: 44px; margin: .7rem 0 0; padding: 0; border: 0; background: none; color: var(--text); font-family: var(--serif); font-size: 18px; line-height: 1.25; text-align: left; }
 .product-note { min-height: 24px; margin: .2rem 0 .55rem; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .product-meta { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: .5rem; font-size: 14px; }
@@ -357,7 +356,6 @@
   .product-image { aspect-ratio: 3 / 3.9; }
   .product-image-wrap { border-radius: 1rem; }
   .wish-button { top: .45rem; right: .45rem; width: 44px; height: 44px; }
-  .product-tag { top: .5rem; left: .5rem; min-height: 30px; padding: .15rem .55rem; font-size: 13px; }
   .product-name { min-height: 44px; margin-top: .55rem; font-size: 17px; }
   .product-note { min-height: 40px; margin: .15rem 0 .4rem; font-size: 14px; line-height: 1.4; }
   .product-meta { min-height: 46px; align-items: flex-start; flex-direction: column; justify-content: center; gap: .1rem; }

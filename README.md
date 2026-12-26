@@ -16,7 +16,7 @@ docker compose up -d postgres
 cp .env.example .env
 ```
 
-The API applies `backend/migrations/001_initial.sql` on its first database request and inserts the original catalog and starter stock once. Keep `.env` private; `.env.example` contains local development values only.
+The API applies unapplied numbered SQL files from `backend/migrations/` on its first database request and inserts the original catalog and starter stock once. Keep `.env` private; `.env.example` contains local development values only.
 
 ```bash
 pnpm install

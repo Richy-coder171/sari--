@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ensureDatabase, getPool } from './db.mjs'
+import { ensureDatabase } from './db.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const distDirectory = path.resolve(root, '../frontend/dist')
@@ -108,7 +108,7 @@ export async function handleApi(request, response, next = () => {}) {
     if (url.pathname === '/api/products' && request.method === 'GET') {
       const category = url.searchParams.get('category')
       const params = []
-      let query = `${productSelect()}${category && category !== 'All sarees' ? ' AND p.category = $1' : ''} GROUP BY p.id, s.quantity ORDER BY p.created_at, p.id`
+      const query = `${productSelect()}${category && category !== 'All sarees' ? ' AND p.category = $1' : ''} GROUP BY p.id, s.quantity ORDER BY p.created_at, p.id`
       if (category && category !== 'All sarees') params.push(category)
       const { rows } = await database.query(query, params)
       return sendJson(response, 200, { products: rows.map((product) => ({ ...product, price: Number(product.price), stock: Number(product.stock) })) })
@@ -141,13 +141,16 @@ export async function handleApi(request, response, next = () => {}) {
         if (!rows[0]) return sendJson(response, 404, { error: 'Product not found' })
         const stock = Number(rows[0].quantity)
         if (stock < 1) return sendJson(response, 409, { error: 'This sari is currently out of stock.' })
-        await database.query(
+        const updated = await database.query(
           `INSERT INTO cart_items (cart_id, product_id, blouse_option, quantity)
            VALUES ($1, $2, $3, 1)
            ON CONFLICT (cart_id, product_id, blouse_option) DO UPDATE
-             SET quantity = LEAST(cart_items.quantity + 1, $4), updated_at = now()`,
+             SET quantity = cart_items.quantity + 1, updated_at = now()
+             WHERE cart_items.quantity < $4
+           RETURNING quantity`,
           [id, productId, size, Math.min(stock, 20)],
         )
+        if (updated.rowCount === 0) return sendJson(response, 409, { error: 'You have reached the available quantity for this sari.' })
         return sendJson(response, 200, { cart: await cartResponse(database, id) })
       }
       if (url.pathname === '/api/cart/items' && request.method === 'PATCH') {
