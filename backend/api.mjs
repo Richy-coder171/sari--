@@ -44,7 +44,8 @@ app.use(express.json({limit:'32kb',type:['application/json','application/*+json'
 app.use('/api',async(req,res,next)=>{
   if(['POST','PATCH','PUT','DELETE'].includes(req.method)&&req.path!=='/payments/webhook'){
     const origin=req.get('origin');const expected=`${req.protocol}://${req.get('host')}`
-    if(origin&&origin!==expected)return res.status(403).json({error:'Cross-origin requests are not allowed.'})
+    const trustedFrontend=process.env.NODE_ENV==='production'?process.env.PUBLIC_BASE_URL:null
+    if(origin&&origin!==expected&&origin!==trustedFrontend)return res.status(403).json({error:'Cross-origin requests are not allowed.'})
   }
   try{await ensureDatabase();if(!reservationReaper){reservationReaper=setInterval(()=>{void releaseExpiredReservations({OrderModel:Order,ProductModel:Product}).catch(error=>console.error('Stock reservation cleanup failed:',error))},60_000);reservationReaper.unref?.()}return next()}catch(error){console.error('MongoDB connection error:',error.message);return res.status(503).json({error:'Store data is temporarily unavailable. Check MONGODB_URI and MongoDB status.'})}
 })
