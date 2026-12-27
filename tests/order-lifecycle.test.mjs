@@ -166,9 +166,12 @@ test('6. product uploads require an admin session and valid CSRF; route uses Exp
 
 test('7. account and admin routes share the login page and both API clients use the same CSRF cookie token', async () => {
   const app = await readFile(new URL('../frontend/src/App.tsx', import.meta.url), 'utf8')
+  const routes = await readFile(new URL('../frontend/src/storefront/routes.ts', import.meta.url), 'utf8')
   const api = await readFile(new URL('../frontend/src/lib/api.ts', import.meta.url), 'utf8')
-  assert.match(app, /screen==="Account"[\s\S]*?:loginPage/)
-  assert.match(app, /screen==="Admin"[\s\S]*?:loginPage/)
+  assert.match(app, /screen === \"Account\" && !user[\s\S]*?return loginPage/)
+  assert.match(app, /screen === \"Admin\"[\s\S]*?<AdminPage[\s\S]*?: loginPage/)
+  assert.match(routes, /Account:\s*"\/account"/)
+  assert.match(routes, /Admin:\s*"\/admin"/)
   assert.match(api, /let csrfToken = ""/)
   const session = { csrfToken: 'same-token' }
   assert.equal(verifyCsrf({ headers: { cookie: 'sumitra_csrf=same-token', 'x-csrf-token': 'same-token' } }, session), true)

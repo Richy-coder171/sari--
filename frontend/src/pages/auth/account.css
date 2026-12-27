@@ -1,0 +1,266 @@
+.auth-layout {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  min-height: 100dvh;
+}
+.auth-photo {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  background: var(--soft);
+}
+.auth-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.auth-panel {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 90px 6vw 60px;
+}
+.auth-back {
+  position: absolute;
+  top: 24px;
+  left: 3vw;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--primary);
+}
+.auth-inner {
+  width: min(100%, 420px);
+}
+.auth-inner .wordmark {
+  display: flex;
+  margin-inline: auto;
+  font-size: 32px;
+}
+.auth-inner h1,
+.account-page h1,
+.account-page h2 {
+  font: 500 clamp(40px, 3.9vw, 62px)/1.05 var(--display);
+  letter-spacing: -0.04em;
+  color: var(--primary);
+}
+.auth-inner h1 {
+  text-align: center;
+  margin: 38px auto 12px;
+  font-size: clamp(40px, 3.5vw, 52px);
+}
+.auth-description {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+.auth-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 28px 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.auth-methods button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth-methods button[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+.auth-links {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.auth-inner .btn-primary,
+.account-page .btn-primary {
+  min-height: 50px;
+  border-radius: 3px;
+  box-shadow: none;
+  gap: 14px;
+}
+.auth-inner .field-control,
+.account-page .field-control {
+  border-radius: 3px;
+  font-size: 16px;
+}
+.auth-inner button:not(.btn-primary):hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.account-page {
+  min-height: 70vh;
+}
+.account-banner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(32px, 4vw, 64px) max(var(--page-pad), calc((100vw - 1120px)/2));
+  background:
+    linear-gradient(90deg, #f6eee3 35%, #f6eee3dd 52%, transparent 90%),
+    url("/sumitra/textiles.webp") right top / 150% auto no-repeat;
+}
+.account-monogram {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  color: var(--bg);
+  background: var(--primary);
+  font: 500 42px var(--display);
+}
+.account-banner p {
+  color: var(--gold-ink);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.account-banner h1 {
+  overflow-wrap: anywhere;
+  max-width: 48vw;
+}
+.account-layout {
+  max-width: 1120px;
+  width: calc(100% - 2 * var(--page-pad));
+  margin: clamp(32px, 4vw, 70px) auto 90px;
+  display: grid;
+  gap: 6vw;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.account-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-nav button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  min-height: 52px;
+  padding-inline: 18px;
+  border-left: 2px solid transparent;
+  transition: background 0.2s;
+}
+.account-nav svg {
+  width: 19px;
+  stroke-width: 1.6;
+}
+.account-nav button:hover,
+.account-nav button[aria-current] {
+  background: var(--soft);
+  color: var(--primary);
+}
+.account-nav button[aria-current] {
+  border-color: var(--primary);
+  font-weight: 500;
+}
+.account-page h2 {
+  font-size: 38px;
+  margin-bottom: 20px;
+}
+.profile-data > div {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  border-bottom: 1px solid var(--border);
+  padding: 18px 0;
+  font-size: 15px;
+}
+.profile-data dt {
+  color: var(--muted);
+}
+.profile-data dd {
+  overflow-wrap: anywhere;
+}
+.account-page .surface-soft {
+  border-radius: 5px;
+  padding: 22px;
+}
+@media (max-width: 850px) {
+  .auth-layout {
+    display: block;
+  }
+  .auth-photo {
+    position: relative;
+    height: clamp(155px, 27svh, 250px);
+  }
+  .auth-panel {
+    padding: 30px 6vw 48px;
+  }
+  .auth-inner .wordmark {
+    font-size: 26px;
+  }
+  .auth-inner h1 {
+    margin-top: 24px;
+  }
+  .auth-back {
+    top: auto;
+    bottom: 100%;
+    left: 0;
+    padding: 0 14px;
+    background: var(--bg);
+    font-size: 13px;
+  }
+  .account-layout {
+    grid-template-columns: 100%;
+    gap: 28px;
+    margin-top: 18px;
+  }
+  .account-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .account-nav button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 8px 0;
+    flex-direction: column;
+    justify-content: center;
+    white-space: normal;
+    border: 0;
+    border-bottom: 2px solid transparent;
+  }
+  .account-banner {
+    gap: 14px;
+    background-size:
+      auto,
+      180% auto;
+  }
+  .account-monogram {
+    width: 54px;
+    height: 54px;
+    font-size: 30px;
+  }
+  .account-page h1,
+  .account-page h2 {
+    font-size: 32px;
+  }
+  .profile-data > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 13px 0;
+  }
+  .account-page .surface-soft {
+    padding: 14px;
+  }
+}

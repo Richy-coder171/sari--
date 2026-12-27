@@ -160,7 +160,7 @@ export default function CheckoutPage({ cartId, onBack, user, lines, promoCode = 
   }
 
   return <PageFrame title="Delivery and payment" eyebrow={`${brand.wordmark} · SECURE CHECKOUT`} onBack={onBack}>
-    <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6A565B]">Your sarees are reserved for 30 minutes while you complete checkout. Every order is packed by hand and dispatched in 2–3 working days.</p>
+    <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6A565B]">Your sarees are reserved for 30 minutes while you complete checkout.</p>
     <motion.div variants={staggerContainer} initial="hidden" animate="show" className="mt-6 grid items-start gap-6 md:grid-cols-[1.2fr_.8fr]">
       <motion.section variants={fadeUp} className="surface-card p-5 sm:p-6">
         <h2 className="font-['Playfair_Display',Georgia,serif] text-2xl font-normal text-[#4E0D1B]">Delivery address</h2>
@@ -175,7 +175,7 @@ export default function CheckoutPage({ cartId, onBack, user, lines, promoCode = 
         </div>}
 
         {!user && <div className="surface-soft mt-4 grid gap-3 p-4">
-          <p className="text-[13px] leading-6 text-[#6A565B]">{paymentsEnabled ? "Online payment is available for guest checkout. We will send your order confirmation and tracking updates by email." : "Verify your mobile number to place a Cash on Delivery order. We use this only for delivery updates."}</p>
+          <p className="text-[13px] leading-6 text-[#6A565B]">{paymentsEnabled ? "Complete checkout with online payment." : "Verify your mobile number to place a Cash on Delivery order."}</p>
           {!paymentsEnabled && <>
             {otpSent && !phoneVerified && <input className={field} aria-label="Six-digit verification code" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />}
             <button type="button" disabled={phoneVerified || busy} className="min-h-11 justify-self-start rounded-xl border border-[#4E0D1B] px-4 text-[13px] font-semibold text-[#4E0D1B] transition hover:bg-[#4E0D1B] hover:text-white disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[#4E0D1B]" onClick={() => void verifyGuestPhone()}>{phoneVerified ? "Phone verified" : otpSent ? "Verify phone" : "Send verification code"}</button>
@@ -204,7 +204,7 @@ export default function CheckoutPage({ cartId, onBack, user, lines, promoCode = 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#4E0D1B]/5 px-4 py-3"><span className="text-[13px] font-semibold text-[#27151A]">Total</span><strong className="numeric font-['Playfair_Display',Georgia,serif] text-2xl font-medium text-[#4E0D1B]">{money(total)}</strong></div>
         <div className="surface-soft mt-4 p-4">
           <p className="text-sm font-semibold text-[#4E0D1B]">{paymentsEnabled ? "Secure online payment" : "Cash on Delivery"}</p>
-          <p className="mt-1 text-[13px] leading-6 text-[#6A565B]">{paymentsEnabled ? `Complete payment securely through Razorpay. Your order is confirmed once payment is verified.` : "Payment will be due when your order arrives. Please keep exact change ready if possible."}</p>
+          <p className="mt-1 text-[13px] leading-6 text-[#6A565B]">{paymentsEnabled ? "Complete payment securely through Razorpay." : "Payment is due on delivery."}</p>
         </div>
         <motion.button {...pressMotion} disabled={!canPlace} className={`${button} mt-5 w-full whitespace-nowrap`} onClick={() => void placeOrder()}>{busy ? "Placing your order…" : paymentsEnabled ? `Pay securely · ${money(total)}` : "Place order (Cash on Delivery)"}</motion.button>
         {promoCode && discount > 0 && <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-[#6B521F]"><Check size={13} /> Promo <span className="numeric">{promoCode}</span> applied</p>}
