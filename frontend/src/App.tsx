@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Heart, Home, Search, ShoppingBag, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Search, X } from "lucide-react";
 import AboutPage from "./storefront/AboutPage";
 import BagDrawer from "./storefront/ShoppingBag";
 import Header from "./storefront/Header";
+import MobileNavigation from "./storefront/MobileNavigation";
+import usePhone from "./storefront/usePhone";
 import Footer from "./storefront/Footer";
 import HomePage from "./storefront/HomePage";
 import CatalogPage from "./storefront/CatalogPage";
@@ -42,7 +44,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
   const [user, setUser] = useState<StoreUser | null>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const phone = usePhone();
 
   const activeProduct = products.find((product) => product.id === productId);
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -191,18 +193,6 @@ export default function App() {
     setNotice("You're on the list. Look out for a letter from Sumitra Collection.");
   };
   const actions = { openProduct, wishes, toggleWish, addToCart };
-  const activeMobileTab = cartOpen
-    ? "bag"
-    : screen === "Home"
-      ? "home"
-      : screen === "Collection"
-        ? "shop"
-        : screen === "Favorites"
-          ? "saved"
-          : null;
-  const navIndicatorTransition = prefersReducedMotion
-    ? { duration: 0.01 }
-    : { type: "spring" as const, stiffness: 400, damping: 30 };
   const loginDestination = screen === "Admin" ? "Admin" : "Account";
   const loginPage = (
     <LoginPage
@@ -329,20 +319,36 @@ export default function App() {
     );
   }
   const routeKey = screen === "Product" ? productId : screen;
+  const openSection = (name: string) =>
+    navigate(
+      pagePaths.Account +
+        (name === "Orders" ? "#orders" : name === "Addresses" ? "#addresses" : ""),
+    );
+  const navigation = {
+    screen,
+    category: filter,
+    signedIn: Boolean(user),
+    saved: wishes.length,
+    bag: cartCount,
+    navTo,
+    showCollection,
+    onSearch: (term: string) => browse("q", term),
+    openBag: () => setCartOpen(true),
+  };
 
   return (
     <div className={`storefront ${screen === "Product" ? "has-product" : ""}`}>
-      <Header
-        screen={screen}
-        category={filter}
-        signedIn={Boolean(user)}
-        saved={wishes.length}
-        bag={cartCount}
-        navTo={navTo}
-        showCollection={showCollection}
-        onSearch={(term) => browse("q", term)}
-        openBag={() => setCartOpen(true)}
-      />
+      {phone ? (
+        <MobileNavigation
+          {...navigation}
+          cartOpen={cartOpen}
+          admin={user?.role === "admin"}
+          query={location.searchParams.get("q") || ""}
+          openSection={openSection}
+        />
+      ) : (
+        <Header {...navigation} />
+      )}
       <main id="store-content">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -364,6 +370,19 @@ export default function App() {
             )}
             {screen === "Account" && user && (
               <AccountPage
+                mobileSections={
+                  phone
+                    ? {
+                        current:
+                          location.hash === "#orders"
+                            ? "Orders"
+                            : location.hash === "#addresses"
+                              ? "Addresses"
+                              : "Profile",
+                        select: openSection,
+                      }
+                    : undefined
+                }
                 user={user}
                 onSaved={() => navTo("Favorites")}
                 onShop={() => showCollection()}
@@ -444,70 +463,6 @@ export default function App() {
 
       <Footer navTo={navTo} showCollection={showCollection} subscribe={subscribe} />
 
-      {screen !== "Product" && screen !== "Login" && (
-        <nav className="mobile-nav" aria-label="Shop navigation">
-          <button
-            className={activeMobileTab === "home" ? "current" : ""}
-            aria-current={activeMobileTab === "home" ? "page" : undefined}
-            onClick={() => navTo("Home")}
-          >
-            {activeMobileTab === "home" && (
-              <motion.span
-                className="mobile-nav-highlight"
-                layoutId="mobile-nav-highlight"
-                transition={navIndicatorTransition}
-              />
-            )}
-            <Home size={19} />
-            <span>Home</span>
-          </button>
-          <button
-            className={activeMobileTab === "shop" ? "current" : ""}
-            aria-current={activeMobileTab === "shop" ? "page" : undefined}
-            onClick={() => showCollection("All sarees")}
-          >
-            {activeMobileTab === "shop" && (
-              <motion.span
-                className="mobile-nav-highlight"
-                layoutId="mobile-nav-highlight"
-                transition={navIndicatorTransition}
-              />
-            )}
-            <Search size={19} />
-            <span>Shop</span>
-          </button>
-          <button
-            className={activeMobileTab === "saved" ? "current" : ""}
-            aria-current={activeMobileTab === "saved" ? "page" : undefined}
-            onClick={() => navTo("Favorites")}
-          >
-            {activeMobileTab === "saved" && (
-              <motion.span
-                className="mobile-nav-highlight"
-                layoutId="mobile-nav-highlight"
-                transition={navIndicatorTransition}
-              />
-            )}
-            <Heart size={19} />
-            <span>Saved</span>
-          </button>
-          <button
-            className={activeMobileTab === "bag" ? "current" : ""}
-            aria-current={activeMobileTab === "bag" ? "page" : undefined}
-            onClick={() => setCartOpen(true)}
-          >
-            {activeMobileTab === "bag" && (
-              <motion.span
-                className="mobile-nav-highlight"
-                layoutId="mobile-nav-highlight"
-                transition={navIndicatorTransition}
-              />
-            )}
-            <ShoppingBag size={19} />
-            <span>Bag{cartCount > 0 && ` · ${cartCount}`}</span>
-          </button>
-        </nav>
-      )}
       <BagDrawer
         cartOpen={cartOpen}
         cartProducts={cartProducts}

@@ -93,6 +93,7 @@ export default function AccountPage({
   onSaved,
   onShop,
   showOrders,
+  mobileSections,
   onLogout,
   onAdmin,
   onPhoneVerified,
@@ -101,11 +102,17 @@ export default function AccountPage({
   onSaved: () => void;
   onShop: () => void;
   showOrders: boolean;
+  mobileSections?: {
+    current: string;
+    select: (name: string) => void;
+  };
   onLogout: () => void;
   onAdmin?: () => void;
   onPhoneVerified?: (phone: string) => void;
 }) {
-  const [tab, setTab] = useState(showOrders ? "Orders" : "Profile");
+  const [desktopTab, setDesktopTab] = useState(showOrders ? "Orders" : "Profile");
+  const tab = mobileSections?.current ?? desktopTab;
+  const setTab = mobileSections?.select ?? setDesktopTab;
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -238,6 +245,13 @@ export default function AccountPage({
               aria-current={tab === name ? "page" : undefined}
               onClick={() => setTab(name)}
             >
+              {mobileSections && tab === name && (
+                <motion.span
+                  className="phone-section-indicator"
+                  layoutId="account-section"
+                  transition={{ type: "spring", stiffness: 420, damping: 33 }}
+                />
+              )}
               <Icon />
               {name}
             </button>

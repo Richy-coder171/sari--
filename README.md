@@ -91,7 +91,16 @@ node --test
 
 ## Deployment and backups
 
-Deploy the built frontend and Express API together, provide MongoDB, set all production environment variables, and use HTTPS (the session cookie becomes Secure in production). Keep `MONGODB_URI`, Razorpay secrets, SMTP credentials, and Twilio credentials in the host's secret manager, never in Git.
+### Render and MongoDB Atlas
+
+The root [render.yaml](render.yaml) describes the existing `sumitra-collection-test` Node web service. Keep the repository root as the working directory. Express serves the Vite output from `frontend/dist`, handles direct storefront links and provides the same-origin `/api` endpoints.
+
+1. Set `MONGODB_URI` in the Render service environment using the Atlas connection string for the intended database. Allow the service's outbound IP ranges in Atlas. For an existing service, keep its current database name. The Blueprint prompts for this value only during initial creation.
+2. Leave `API_PORT` unset so Express uses Render's `PORT`. The start command derives `PUBLIC_BASE_URL` from `RENDER_EXTERNAL_URL`. Keep `PAYMENTS_ENABLED=false` for cash on delivery. Configure SMTP and Twilio through Render for email and SMS delivery.
+3. Automatic deployment is off. For the existing service, deploy the desired commit from `main` manually. The Blueprint takes effect only when linked and synced. Avoid creating a duplicate service.
+4. Check `/api/health` for a connected database, `/api/checkout/config` for disabled online payments, and reload a product URL directly. The local development admin is separate from Atlas. Use the administrator instructions above for an account registered on the deployed site.
+
+The free service has no persistent upload disk. Files uploaded through the admin panel can disappear on restart or redeploy. Use durable storage before relying on those uploads.
 
 Back up MongoDB with:
 

@@ -227,7 +227,7 @@
     object-position: 55% top;
   }
 }
-@media (max-width: 767px) {
+@media (min-width: 721px) and (max-width: 767px) {
   .campaign-photo {
     height: 100%;
     object-position: 80% top;
@@ -284,6 +284,8 @@
     width: 38px;
     height: 38px;
   }
+}
+@media (max-width: 767px) {
   .weaves.section-shell {
     padding-top: 28px;
   }
@@ -302,7 +304,7 @@
     margin-bottom: 7px;
   }
 }
-@media (min-width: 520px) and (max-width: 767px) {
+@media (min-width: 721px) and (max-width: 767px) {
   .campaign-photo {
     object-position: 85% top;
   }

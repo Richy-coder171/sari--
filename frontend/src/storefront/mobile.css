@@ -1,0 +1,417 @@
+@media (max-width: 720px) {
+  .storefront .announcement {
+    padding-top: env(safe-area-inset-top);
+    min-height: calc(30px + env(safe-area-inset-top));
+  }
+  .phone-header {
+    display: grid;
+    grid-template-columns: 44px 44px 1fr 44px 44px;
+    padding: 0 clamp(4px, 2vw, 16px);
+    min-height: 64px;
+    align-items: center;
+  }
+  .phone-header .wordmark {
+    justify-self: center;
+    font-size: clamp(21px, 6.4vw, 29px);
+  }
+  .phone-header button:not(.wordmark),
+  .phone-panel-title button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    position: relative;
+    color: #40251f;
+  }
+  .phone-header button:not(.wordmark) svg,
+  .phone-panel-title svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.65;
+  }
+  .phone-collections {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-inline: auto;
+    max-width: 530px;
+    padding: 12px 2vw 14px;
+  }
+  .phone-collections button {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(11px, 3vw, 13px);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .phone-collections span {
+    display: block;
+    width: clamp(51px, 15.4vw, 78px);
+    aspect-ratio: 1;
+    border: 1px solid #c5995d;
+    background: var(--bg);
+    padding: 2px;
+    border-radius: 50%;
+  }
+  .phone-collections img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 14%;
+  }
+  .phone-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0 5px env(safe-area-inset-bottom);
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 20px rgb(var(--shadow-tint) / 0.07);
+  }
+  .phone-tabs button {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-direction: column;
+    min-height: 65px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: #65504b;
+  }
+  .phone-tabs button.selected {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .phone-indicator {
+    position: absolute;
+    top: -1px;
+    width: 38px;
+    height: 3px;
+    background: var(--primary);
+    border-radius: 0 0 4px 4px;
+  }
+  .phone-icon {
+    position: relative;
+  }
+  .phone-count {
+    position: absolute;
+    top: -5px;
+    left: 65%;
+    border: 1px solid var(--bg);
+    border-radius: 20px;
+    padding: 0 4px;
+    min-width: 17px;
+    font: 600 10px/15px var(--sans);
+    background: var(--primary);
+    color: white;
+  }
+  .phone-header .phone-count {
+    top: 2px;
+    left: 57%;
+  }
+  body:has(.phone-dialog[open], .drawer-backdrop) {
+    overflow: hidden;
+  }
+  .phone-dialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    background: rgb(40 15 14 / 0.46);
+    color: var(--text);
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    overflow: hidden;
+  }
+  .phone-dialog::backdrop {
+    background: transparent;
+  }
+  .phone-panel {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    padding: calc(12px + env(safe-area-inset-top)) 22px calc(26px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-float);
+  }
+  .phone-dialog[data-panel="Menu"] .phone-panel {
+    height: 100%;
+    width: min(89%, 405px);
+  }
+  .phone-dialog[data-panel="More"] .phone-panel {
+    position: absolute;
+    inset: auto 0 0;
+    border-radius: 22px 22px 0 0;
+    padding-top: 16px;
+  }
+  .phone-panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .phone-panel-title h2 {
+    font: 500 36px/1.15 var(--display);
+    letter-spacing: -0.035em;
+    color: var(--primary);
+  }
+  .phone-panel-title button {
+    margin-right: -10px;
+  }
+  .phone-panel h3 {
+    margin: 24px 0 10px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--gold-ink);
+    letter-spacing: 0.15em;
+  }
+  .phone-link,
+  .phone-all {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 51px;
+    gap: 13px;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+  }
+  .phone-link svg {
+    color: var(--primary);
+    stroke-width: 1.65;
+  }
+  .phone-all {
+    justify-content: space-between;
+    margin-bottom: 4px;
+    padding: 0 17px;
+    min-height: 76px;
+    background:
+      linear-gradient(90deg, #500714ef, #50071450),
+      url("/sumitra/textiles.webp") left top / 300% auto;
+    color: white;
+    font: 500 26px var(--display);
+    border-radius: 5px;
+  }
+  .phone-fabrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .phone-fabrics button {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    min-height: 46px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .phone-fabrics button[aria-current] {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .phone-search {
+    display: flex;
+  }
+  .phone-search input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  .phone-search button {
+    display: grid;
+    place-items: center;
+    background: var(--primary);
+    color: var(--bg);
+    width: 50px;
+    height: 50px;
+  }
+  .storefront .cart-drawer {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .storefront .filter-drawer {
+    padding-top: max(21px, env(safe-area-inset-top));
+    padding-bottom: max(21px, env(safe-area-inset-bottom));
+  }
+  .storefront .drawer-close {
+    width: 44px;
+    height: 44px;
+  }
+  .storefront .wish-button {
+    width: 44px;
+    height: 44px;
+  }
+  .storefront .filter-trigger,
+  .storefront .filter-list button,
+  .storefront .sort-select select {
+    min-height: 44px;
+  }
+  .storefront .filter-list {
+    gap: 0;
+    scrollbar-width: none;
+  }
+  .storefront .filter-group select {
+    font-size: 16px;
+  }
+  .storefront .product-info .quick-add {
+    min-height: 46px;
+  }
+  .storefront .mobile-product-actions .mobile-save {
+    flex: 0 0 46px;
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    border: 1px solid var(--border-strong);
+  }
+  .mobile-product-actions button:disabled {
+    opacity: 0.55;
+  }
+  .storefront .footer-bottom {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .account-nav button {
+    position: relative;
+  }
+  .storefront .account-nav button[aria-current] {
+    border-bottom-color: transparent;
+  }
+  .phone-section-indicator {
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--primary);
+  }
+}
+@media (max-width: 365px) {
+  .phone-header {
+    padding-inline: 3px;
+  }
+  .phone-fabrics button {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  .phone-campaign {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: clamp(385px, 53svh, 535px);
+    padding: 32px 5.6vw 16px;
+    background: #54231b;
+    color: var(--bg);
+    touch-action: pan-y pinch-zoom;
+  }
+  .phone-campaign img,
+  .phone-campaign::after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .phone-campaign img {
+    z-index: -2;
+    object-fit: cover;
+    object-position: 75% top;
+  }
+  .phone-campaign img[data-photo="festive"] {
+    object-position: 82% top;
+  }
+  .phone-campaign img[data-photo="hero"] {
+    object-position: 83% top;
+  }
+  .phone-campaign::after {
+    z-index: -1;
+    content: "";
+    background:
+      linear-gradient(30deg, #2403066b, transparent 58%),
+      linear-gradient(0deg, #22050bde, #29060a94 30%, transparent 68%);
+  }
+  .phone-campaign .campaign-label {
+    color: #ffe5bf;
+    font-size: 10px;
+    margin-bottom: 12px;
+    gap: 11px;
+  }
+  .phone-campaign .campaign-label span {
+    background: #f4cc8e;
+    width: 30px;
+  }
+  .phone-campaign h1 {
+    font: 500 clamp(46px, 12.6vw, 64px)/0.93 var(--display);
+    letter-spacing: -0.04em;
+  }
+  .phone-campaign h1 em {
+    display: block;
+    color: #ffecd1;
+  }
+  .phone-campaign-buttons {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 18px;
+  }
+  .phone-campaign-buttons button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #fff9ee90;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  .phone-campaign-buttons .phone-cta {
+    margin-right: auto;
+    border-radius: 3px;
+    gap: 15px;
+    padding-inline: 16px;
+    background: var(--bg);
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: 600;
+    width: auto;
+  }
+  .phone-progress {
+    display: flex;
+    gap: 5px;
+    align-self: center;
+    margin-top: 22px;
+  }
+  .phone-progress > span {
+    width: 24px;
+    height: 2px;
+    background: #fff6;
+  }
+  .phone-progress > span > span {
+    display: block;
+    height: 100%;
+    background: var(--bg);
+  }
+}
+@media (max-width: 360px) {
+  .phone-campaign-buttons {
+    gap: 6px;
+  }
+  .phone-campaign-buttons .phone-cta {
+    padding-inline: 10px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}

@@ -218,15 +218,26 @@ export default function ProductPage({
         </div>
       </section>
       <div className="mobile-product-actions">
-        <button
-          disabled={activeProduct.stock === 0}
+        <motion.button
+          className="mobile-save"
+          aria-label={wishes.includes(activeProduct.id) ? "Remove from saved sarees" : "Save saree"}
+          aria-pressed={wishes.includes(activeProduct.id)}
+          onClick={() => toggleWish(activeProduct.id)}
+          whileTap={{ scale: 0.9 }}
+        >
+          <Heart size={20} fill={wishes.includes(activeProduct.id) ? "currentColor" : "none"} />
+        </motion.button>
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          disabled={(activeProduct.stock ?? 1) <= 0}
           className="mobile-add"
           onClick={() => void addToCart(activeProduct.id, size)}
         >
           Add to bag
-        </button>
-        <button
-          disabled={activeProduct.stock === 0}
+        </motion.button>
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          disabled={(activeProduct.stock ?? 1) <= 0}
           className="mobile-buy"
           onClick={() => {
             void addToCart(activeProduct.id, size).then((added) => {
@@ -234,8 +245,8 @@ export default function ProductPage({
             });
           }}
         >
-          Buy now
-        </button>
+          {(activeProduct.stock ?? 1) <= 0 ? "Sold out" : "Buy now"}
+        </motion.button>
       </div>
     </>
   );

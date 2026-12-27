@@ -1,3 +1,5 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import usePhone from "./usePhone";
 import { useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -35,11 +37,13 @@ const campaigns = [
 ];
 
 export default function Campaign({ shop }: { shop: (category: string) => void }) {
+  const phone = usePhone();
   const [index, setIndex] = useState(0);
   const slide = campaigns[index];
   function advance(direction: number) {
     setIndex((current) => (current + direction + campaigns.length) % campaigns.length);
   }
+  if (phone) return <PhoneCampaign index={index} shop={shop} advance={advance} />;
   return (
     <section
       className={"campaign campaign-" + slide.image}
@@ -86,5 +90,97 @@ export default function Campaign({ shop }: { shop: (category: string) => void })
         </div>
       </div>
     </section>
+  );
+}
+
+function PhoneCampaign({
+  index,
+  shop,
+  advance,
+}: {
+  index: number;
+  shop: (category: string) => void;
+  advance: (direction: number) => void;
+}) {
+  const slide = campaigns[index];
+  const reduced = useReducedMotion();
+  return (
+    <motion.section
+      aria-label="Featured collections"
+      aria-roledescription="carousel"
+      className="phone-campaign"
+      onPanEnd={(_, { offset }) => {
+        if (Math.abs(offset.x) > 50 && Math.abs(offset.x) > Math.abs(offset.y))
+          advance(offset.x < 0 ? 1 : -1);
+      }}
+    >
+      <AnimatePresence initial={false}>
+        <motion.img
+          key={slide.image}
+          src={"/sumitra/" + slide.image + ".webp"}
+          alt={slide.alt}
+          fetchPriority="high"
+          draggable={false}
+          data-photo={slide.image}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.32 }}
+        />
+      </AnimatePresence>
+      <div className="phone-campaign-copy" aria-live="polite" aria-atomic="true">
+        <motion.div
+          key={slide.category}
+          initial={reduced ? false : { y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.28 }}
+        >
+          <p className="campaign-label">
+            <span aria-hidden="true" />
+            {slide.label}
+          </p>
+          <h1>
+            {slide.title}
+            <em>{slide.accent}</em>
+          </h1>
+        </motion.div>
+      </div>
+      <div className="phone-campaign-buttons">
+        <motion.button
+          className="phone-cta"
+          whileTap={{ scale: 0.97 }}
+          onClick={() => shop(slide.category)}
+        >
+          {slide.action}
+          <ArrowRight size={18} />
+        </motion.button>
+        <motion.button
+          aria-label="Previous collection"
+          whileTap={{ scale: 0.9 }}
+          onClick={() => advance(-1)}
+        >
+          <ChevronLeft size={19} />
+        </motion.button>
+        <motion.button
+          aria-label="Next collection"
+          whileTap={{ scale: 0.9 }}
+          onClick={() => advance(1)}
+        >
+          <ChevronRight size={19} />
+        </motion.button>
+      </div>
+      <div className="phone-progress" aria-hidden="true">
+        {campaigns.map((item, i) => (
+          <span key={item.image}>
+            {index === i && (
+              <motion.span
+                layoutId="campaign-position"
+                transition={{ duration: reduced ? 0 : 0.27 }}
+              />
+            )}
+          </span>
+        ))}
+      </div>
+    </motion.section>
   );
 }
