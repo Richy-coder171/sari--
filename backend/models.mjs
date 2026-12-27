@@ -403,10 +403,24 @@ const seedProducts = [
 ]
 
 let connectPromise
+let embeddedDatabase
+async function resolveDatabaseUri() {
+  const configured = process.env.MONGODB_URI || process.env.MONGO_URI
+  if (configured) return configured
+  if (process.env.NODE_ENV === 'production') throw new Error('MONGODB_URI is required in production. Set it in your environment.')
+  if (embeddedDatabase) return embeddedDatabase.getUri('sumitra')
+  try {
+    const { MongoMemoryServer } = await import('mongodb-memory-server')
+    embeddedDatabase = await MongoMemoryServer.create()
+    console.warn('MONGODB_URI is not set — starting an in-memory MongoDB for local development. Data resets when the server stops; add MONGODB_URI to backend/.env for persistent data.')
+    return embeddedDatabase.getUri('sumitra')
+  } catch {
+    throw new Error('MONGODB_URI is required. Copy backend/.env.example to backend/.env and start MongoDB.')
+  }
+}
 export async function ensureDatabase() {
   process.env.PUBLIC_BASE_URL = requiredPublicBaseUrl(process.env.PUBLIC_BASE_URL, process.env.NODE_ENV)
-  const uri = process.env.MONGODB_URI || process.env.MONGO_URI
-  if (!uri) throw new Error('MONGODB_URI is required. Copy backend/.env.example to backend/.env and start MongoDB.')
+  const uri = await resolveDatabaseUri()
   if (mongoose.connection.readyState === 1) return mongoose
   if (!connectPromise || mongoose.connection.readyState === 0) {
     connectPromise = mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 }).catch((error) => {
@@ -448,4 +462,9 @@ export async function ensureDatabase() {
 export async function closeDatabase() {
   connectPromise = undefined
   await mongoose.disconnect()
+  if (embeddedDatabase) {
+    const instance = embeddedDatabase
+    embeddedDatabase = undefined
+    await instance.stop().catch(() => {})
+  }
 }
